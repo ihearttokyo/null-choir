@@ -1,6 +1,6 @@
 # NULL CHOIR — Major Feature Priorities
 
-Updated: 30 October 2026 (JST)
+Updated: 2 November 2026 (JST)
 
 This is the working checklist for the native Goal. Read it first, execute the highest-priority unfinished major block, and update its status and evidence as work progresses. Preserve accepted work; do not restart completed features or replace implementation with repeated planning.
 
@@ -44,15 +44,20 @@ This tracked Markdown file is the source of truth for **what to do next and what
 - [Same existing Site](https://null-choir.jaymoney.chatgpt.site/) is natively confirmed public **version15**, source `1e6f00af409afe5cb3305fa071e110fdc68d642c`, matching v0.097. Browser-pixel QA and an extra anonymous Site HTTP fetch remain unverified: the latter meets Cloudflare1010; no security/access change was made. Native deployment/source identity and static/local HTTP checks are distinct from browser QA.
 - v0.096 and all earlier rollback archives, original art/audio, editable work and user saves remain retained. Project work remains on the external drive with compatibility links.
 
-## Current handoff — finish the v0.097 delivery boundary, then pause
+## Current assignment — major creative consultation and music completion
 
-- **P01 outcome:** independently accepted and published: readable ordinary creatures, faster role-specific pursuit/dodgeable finite lunges and automatic fast movement with **no slow-walk modifier**. The private frozen-rubric acceptance passes the unrounded9.2 stopping rule and every floor; numerical assessments remain outside public Git. Freeze these source/artifact identities; do not reopen for optional polishing.
-- **Evidence:**326 current-source arranged Mobile/Metal PNGs across eight chapters, including supplemental off-center/overlay-free small-body views;270 native movement cases, crawler contact/dodge/wall/pose and13 pace observations;274 finite-supply state checks and production save-failure/Continue/focus-loss checks. Actual signed-app production diagnostics pass eight scenes/art/audio/weapon/finite-supply/checkpoint cases. Separately, actual release-PCK physics and16 Mobile/Metal PCK standing views pass using the matching official engine, not a shipping-template window.
-- **Cost limits:**512 warmed alternating draw/readback observations establish bounded renderer-plus-synchronization work. GPU timings are unavailable; zero readings do not establish zero GPU cost. No causal light-overhead gain, human input/listening, sustained FPS or played campaign is claimed.
-- **Import/compatibility:** the nine normal importer descriptors were independently reviewed and intentionally committed; fresh native import/export and actual PCK consumption pass. Historical94/95/96 source/frame evidence remains explicitly historical, with strict current97 byte/inventory/tamper joins.
-- **Delivery owner:** lead/integrator. No implementation worker remains active. PR116's first exact-head CI wave passed both Python art matrices, native terrain fixtures and splash; Codex GitHub review completed without findings. Any final documentation head must receive applicable exact-head checks/review before SHA-bound merge. Preserve all untracked P02/private work; no blanket staging or force cleanup.
-- **Remaining owner actions:** finish final PR116 integration hygiene, send the expressly authorized one-message Angus update with an honest optional-workflow-demo recommendation, then **pause the native Goal**. Private notification/run state lives in the operational checkpoint; do not infer permission to resend from this public checklist.
-- **Stop boundary:** Jared's30October instruction stops after v0.097 delivery. Do **not** start P02, v0.098 or another upgrade until he resumes. The full Goal remains unfinished; do not mark it complete.
+Jared's2November direction supersedes the historical v0.097-only stop for this scoped work: consolidate the big art/world/remaining production questions into one deep Pro consultation; finish **P05/P06** rather than inventing cosmetic additions; defer minor bug-fixing/ground-detail polish. Preserve essential correctness, accepted assets and original recordings.
+
+- **v0.097 handoff completed:** PR116 merged as `d8e058b0856811677b19699ee5f94ba39785904e`, final exact-head checks passed, external main synchronized, same Site updated, authorized Angus message delivered once, native Goal paused. Do not resend that notification. P01 remains accepted/frozen.
+- **Latest authority (2November):** native Goal resumed. Jared explicitly permits bringing Chrome forward for this consultation. Create the consultation thread, submit the prepared mega prompt once, inspect/capture its complete report and any actual images, independently adjudicate the proposals and implement **Intake art and world first (P02/P03)**. Preserve accepted work; deliver the next coherent release only after independent acceptance at **9.2/10 or higher, unrounded**, with actual source/build/Site evidence. No new Angus notification authorized.
+- **Consultation:** submitted exactly ONCE with observed GPT-6/Pro: one owned consultation thread (URL in the private submission receipt). The230584-byte mega prompt became a native pasted-text attachment; UI download was byte-identical before Send. Hash-bound cover/attachment/request/reservation/submission receipt remain outside Git under external `work/pro-consult-major-upgrades-20261102/`. Provider response has completed; final response and four concept images are captured/inspected, but the full59-page PDF/implementation ZIP have not become accessible through native download attempts. Optional private ChatGPT Library save of the exact3files is awaiting explicit owner authorization; no Library upload or follow-up Send performed. Full report has NOT yet been read and no advice/assets are accepted. Preserve this same thread; no duplicate Send or fallback. Chrome foreground is explicitly allowed.
+- **Intake gate:** prospective `INTAKE-P02-P03-v1` scope/rubric retained under external `work/intake-upgrade-20261102/acceptance-v1.json` before any new candidate renders. Parent inspected the selected Intake reference and rejectedpilot02: center stair still hides the heart and the modeled architecture/canopy lack the selected direction's craft. Reassess composition before another render; no upscale or primitive assembly may stand in for an accepted editable/native8K master. Both hero experiences, loops, seven structures and actual player-height readability must remain meaningful.
+- **Intake preparation evidence:** all four currently generated Pro concept images inspected and privately retained; they are1536×1024 or1672×941, not8K. Original editable bell source retains216objects with semantic structure roles; heart retains184objects, enabling nondestructive reuse rather than inventing a primitive substitute. Original files remain unchanged. Source/layout/save and native navigation baselines report zero failures. The old traversal controller's momentum overshoot and a new overstrict reported-velocity predicate were retained as FAILs; independently reviewed input-only controller/arrival correction now passes all12 forward/reverse routes and240released-coast observations (3702ticks). This is source-native geometric traversal, not new-art, hazard, physical-input/full-speed or earned-campaign acceptance.
+- **P05/P06 reconciliation:** independent source audit found no demonstrated missing major music feature or material runtime defect. Preserve Pixel Music Garden, three styles, measured Music-band response, reduced motion, eight recordings plus separate title selection, one transport owner and persisted volume. Music/SoundTest code is unchanged from the released baseline.
+- **Current evidence:** nine source-native headless/Dummy suites pass: recorded transport, Suno menu roles, SoundTest component/menu/spectrum/motion/procedural art, Main gameplay audio and arranged restored-route/ending callers. Tests used a separate application userdata namespace; no user saves were used. Raw logs/results: external `work/music-qualification-20261102/`. This is not rendered UI, physical keyboard/controller input, actual listening, shipping-template or earned full-campaign proof.
+- **Still open:** intended-use navigation/readability verification and actual audition of all eight selected recordings, musical fit, repeat seams and role transitions. Do not check off P05/P06 from source tests alone or fabricate numerical acceptance. Sound test currently continues background music when focus leaves; campaign pauses. This observed policy is not itself a demonstrated defect.
+- **Next:** capture the completed one Pro consultation; freeze the Intake scope, rubric and evidence gates before evaluating candidates; reassess rejected pilots structurally, inspect selected references, then implement editable art/runtime world changes. P05/P06 evidence remains usable but does not displace Intake as the first implementation block. No release ordinal allocated yet; preserve v0.097 rollback.
+
 
 ### Independent P02 preparation — retained, not accepted
 
@@ -62,8 +67,8 @@ On authorized resumption, reassess the structural composition and craft before a
 
 ## Execution order
 
-1. **P01 is accepted and published as v0.097.** Finish only the current integration/notification/pause handoff above. Do not begin another feature automatically.
-2. **After an explicit resumption**, advance **P02 and P03** as the next coherent major art/world block. Choose from actual source and rendered evidence, not catalog counts. Preserve the staged machinery work until it can meet its own contract.
+1. **P01 is accepted and published as v0.097.** Its merge/notification/pause handoff is complete. Preserve the frozen increment.
+2. **Under the2November assignment**, submit the single consultation and start **Intake P02/P03** as the next coherent major art/world block; retain P05/P06 remaining qualification without letting it stall the creative upgrade. Choose from actual source and rendered evidence, not catalog counts. Preserve the staged machinery work until it can meet its own contract.
 3. Close substantive gaps in **P04–P08**, reusing delivered foundations and unaffected evidence.
 4. Apply **P09 and P10** to every affected increment. Deliver each accepted major block, then continue to the next; do not endlessly polish a passing feature.
 
@@ -71,7 +76,7 @@ On authorized resumption, reassess the structural composition and craft before a
 
 ## [x] P01 — Readable threats, frightening pursuit and automatic fast movement
 
-**Status: independently accepted and published in v0.097; frozen within this scoped playability increment. Final integration/owner notification is tracked above.**
+**Status: independently accepted and published in v0.097; frozen within this scoped playability increment. The merge/notification/pause handoff is complete; see current assignment above.**
 
 - [x] v0.096 provides eight directional enemy/boss runtime bodies, role-specific attack tells, earned seal bearers and exit wardens.
 - [x] v0.096 provides Doom-inspired acceleration, friction, momentum and native collision/slide foundations.
@@ -178,7 +183,7 @@ Seven aesthetic directions: Christian, Buddhist, Shinto, Islamic, Hindu, Jewish 
 
 ## [ ] P09 — Moody local illumination, performance and intended-use evidence
 
-**Status: local lighting delivered in scoped v0.096 contexts; reported visibility regression and broader performance evidence open.**
+**Status: local lighting delivered in scoped v0.096 contexts; P01 ordinary-threat visibility qualified; broader performance evidence remains open.**
 
 - [x] Local non-ray-traced practical illumination and dark negative space are delivered foundations.
 - [ ] Keep threats, navigation, machinery, loot, healing and attack tells readable without blanket ambient fill. Qualify P01's ordinary-actor fix and overlapping lights at actual640×360.
@@ -188,7 +193,7 @@ Seven aesthetic directions: Christian, Buddhist, Shinto, Islamic, Hindu, Jewish 
 
 ## [ ] P10 — Coherent releases, actual builds and matching README/Site
 
-**Status: v0.096 retained; v0.097 package and same Site published, final integration/owner handoff above. Subsequent upgrades remain unfinished. Applies to every accepted major increment.**
+**Status: v0.096 retained; v0.097 package, same Site and integration/owner handoff completed. Subsequent upgrades remain unfinished. Applies to every accepted major increment.**
 
 For each major release:
 
@@ -199,7 +204,7 @@ For each major release:
 - [ ] Verify Developer ID signing, notarization, stapling, system checks, archive identity and actual downloadable bytes. A source merge or signing-only milestone is not a delivered build.
 - [ ] Update the repository README, release notes and **same existing Site** with truthful player-facing copy and actual captures matching the qualified package. Preserve its public audience and rollback URLs.
 - [ ] Retain originals, editable masters, audio, user saves, recovery history and previous releases. External notifications require their own exact authorization; do not resend the completed v0.096 Angus notification.
-- [ ] Freeze the passing increment and update this checklist; continue the next major priority only when authorized. The current30October boundary requires a Goal pause.
+- [ ] Freeze the passing increment and update this checklist; continue the next major priority only when authorized. The30October release/pause boundary was fulfilled; follow the latest scoped assignment above.
 
 ## Working acceptance and release register
 
@@ -208,7 +213,7 @@ Add one row per coherent major block; retain links to exact evidence. Mark a par
 | Block | State | Exact source / evidence | Next action |
 |---|---|---|---|
 | v0.096 accepted foundations | Delivered; scoped, not whole Goal | [Release notes](releases/v0.096.md); [retained public release](https://github.com/ihearttokyo/null-choir/releases/tag/v0.096) | Preserve; reopen only demonstrated affected regressions |
-| v0.097 readable pursuit / automatic fast movement | Independently accepted; package and same Site published; frozen | `e8f2de5c4728938632552813de84703885145486`; external `work/behavior-checks/`; [candidate notes](POST-V0096-PLAYER-FIXES.md) | Finish PR116 integration and authorized owner notification, then Goal pause; do not reopen accepted P01 |
+| v0.097 readable pursuit / automatic fast movement | Independently accepted; package and same Site published; frozen | `e8f2de5c4728938632552813de84703885145486`; external `work/behavior-checks/`; [candidate notes](POST-V0096-PLAYER-FIXES.md) | Handoff completed; preserve frozen P01; never infer notification resend authority |
 |16-apparatus machinery tranche | Staged; unaccepted, not integrated | External `work/local-lead-20261029/chapter-consequences/` | Recheck exact candidate and qualify real world/route consequences before promotion |
 | Native8K/editable chapter masters | Two Intake pilot scenes/previews retained; unaccepted, no actual 8K render | Untracked `source/art/chapter-native-v1/`; external `work/chapter-masters-native/`; accepted paintings unchanged | Structural composition/craft reassessment, then bounded preview before true masters and consumed derivatives |
 
