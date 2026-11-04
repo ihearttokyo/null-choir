@@ -2,6 +2,10 @@ extends "res://tests/test_profile_workload.gd"
 
 const EARNED_SAVE_SHA = "a91b2e2de81a15d3b4f79af6d39d653b216cff4cbe3215c26101ba41a41ee707"
 const SavedCampaign = preload("res://scripts/campaign.gd")
+const NEUTRAL_INTAKE_MACHINERY = {"version":1,"machines":{"skin_bell":{"mode":"coupled","operated":false},"siphon_heart":{"mode":"recirculate","operated":false}}}
+# The v2 golden predates these exact finite defaults. Keep the migration oracle
+# independent from the production migrator and preserve the authenticated bytes.
+const PROCESSIONAL_DEFAULT_EARNED = {"version":1,"revision":1,"loot_drops":[],"loot_claimed":[],"healing_remaining":{"processional_reservoir_entry":30,"processional_reservoir_blood":30,"processional_reservoir_ivory":30,"processional_reservoir_final":25}}
 var owns_profile: bool = false
 
 # Passive diagnostics only: invoke each production restoration method once and
@@ -64,6 +68,7 @@ func run() -> void:
 	# Foundry completion retired the prior actors and stored the next-entry zero
 	# sentinel. Preserve those authentic bytes; do not rewrite the earned profile.
 	var document: Dictionary = original.duplicate(true)
+	document.version = 3
 	for index in range(3):
 		var raw: Dictionary = [original,original.checkpoint,original.level_start][index]
 		var migrated: Dictionary = [document,document.checkpoint,document.level_start][index]
@@ -71,19 +76,25 @@ func run() -> void:
 			await finish(1)
 			return
 		migrated.floor_revision = 2
+		migrated.intake_machinery = NEUTRAL_INTAKE_MACHINERY.duplicate(true)
+		migrated.earned_supply = PROCESSIONAL_DEFAULT_EARNED.duplicate(true)
+		migrated.shot_sequence = [0,0,0,0,0,0]
+		migrated.repeater_heat = 0.0
+		migrated.seal_drops = []
+		migrated.legacy_exit_wardens = []
 		# JSON arrays contain floats; independently normalize integer codec fields
 		# without changing any numeric value or the authenticated input dictionary.
 		for field in ["health","armor","weapon"]: migrated[field] = int(raw[field])
 		for field in ["ammo","owned_weapons"]: migrated[field] = raw[field].map(func(value): return int(value))
-	for field in ["version","difficulty","level_index"]: document[field] = int(original[field])
+	for field in ["difficulty","level_index"]: document[field] = int(original[field])
 	document.discoveries = original.discoveries.map(func(value): return int(value))
 	document.explored = original.explored.map(func(cell): return cell.map(func(value): return int(value)))
 	var independent = SavedCampaign.new()
-	if not expect(independent.from_dict(original) and independent.to_dict() == document and var_to_bytes(original) == original_image,"Production migrates authentic1→2 in all three envelopes, changing only floor labels and leaving input/earned resources exact"):
+	if not expect(independent.from_dict(original) and independent.to_dict() == document and var_to_bytes(original) == original_image,"Production migrates authentic v2 to current schema in all three envelopes with exact floor, machine and legacy defaults while leaving input, history and finite resources unchanged"):
 		await finish(1)
 		return
 	var roundtrip = SavedCampaign.new()
-	if not expect(roundtrip.from_dict(document) and roundtrip.to_dict() == document,"Current revision2 earned entry is exactly idempotent"):
+	if not expect(roundtrip.from_dict(document) and roundtrip.to_dict() == document,"Current schema earned entry is exactly idempotent"):
 		await finish(1)
 		return
 	var future: Dictionary = document.duplicate(true)

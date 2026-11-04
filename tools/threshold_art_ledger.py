@@ -274,7 +274,7 @@ def _check_glb(data: bytes, *, label: str) -> dict:
 
 CURRENT_MAIN_SHA = "c4519db809f974a2e11810742e72cdf926f4a1d515629565a6b73819aa0adcd1"
 CURRENT_LEVEL_SHA = "93e6b9456e9348c1ba35b01d45b2338d71bbfd2aed0ac9f9d4607aca2437e871"
-CURRENT_CONSUMER_HELPER_SHA = "c36805df8ba2a145548722f78608b3310a567c00b272767689e5b8b2078faf46"
+CURRENT_CONSUMER_HELPER_SHA = "e77e0d2546896688f202292e483f24411c5e42b71cae3d37e5f3456d22c075f8"
 def _current_consumer_compatibility(root):
     import runpy
     path = safe_rel(root, "tools/art_consumer_compatibility.py", label="current consumer helper", roots={"tools"})
@@ -295,9 +295,11 @@ def _qualified96_generation(root):
         (value.get('schema') == 'null-choir-exact-current-art-consumers-v0096-v1'
          and compat['qualified96_generation96'](value)) or
         (value.get('schema') == 'null-choir-exact-current-art-consumers-v0097-v1'
-         and compat['qualified97_generation97'](value))))
+         and compat['qualified97_generation97'](value)) or
+        (value.get('schema') == 'null-choir-exact-current-art-consumers-v0098-v1'
+         and compat['qualified98_generation98'](value))))
     if not qualified:
-        fail("Full exact actual96/97 qualification required before historical threshold reuse")
+        fail("Full exact actual96/97/98 qualification required before historical threshold reuse")
     return compat, value
 
 
@@ -310,9 +312,15 @@ def _qualified96_threshold_source(root, relative, supplied, expected_sha):
     if (not isinstance(row, dict) or row.get('path') != relative
             or type(supplied) is not bytes or supplied != compat['record'](root, row)):
         fail("Supplied threshold source differs from exact resident/final96/97 receipt")
-    historical = value.get('historical_sources', {}).get(relative)
-    if not isinstance(historical, dict) or historical.get('sha256') != expected_sha:
-        fail("Only the exact retained historical threshold source is supported")
+    if value.get('schema') == 'null-choir-exact-current-art-consumers-v0098-v1':
+        try:
+            historical = compat['qualified98_historical_source'](value, relative, expected_sha)
+        except (ValueError, KeyError) as exc:
+            fail("Only the exact retained v098 historical threshold source is supported: " + str(exc))
+    else:
+        historical = value.get('historical_sources', {}).get(relative)
+        if not isinstance(historical, dict) or historical.get('sha256') != expected_sha:
+            fail("Only the exact retained historical threshold source is supported")
     data = compat['record'](root, historical)
     if sha(data) != expected_sha:
         fail("Historical threshold source hash mismatch")

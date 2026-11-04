@@ -149,7 +149,7 @@ class ArtCIDependencyContract(unittest.TestCase):
             self.assertIn(flag,workflow)
         self.assertIn("assert PIL.__version__ == '12.2.0'",workflow)
         self.assertIn('      - .github/requirements-art-ci.txt',workflow)
-        self.assertEqual((ROOT/'tools/art_consumer_compatibility.py').read_text().count('from PIL import Image'),4)
+        self.assertEqual((ROOT/'tools/art_consumer_compatibility.py').read_text().count('from PIL import Image'),5)
         self.assertEqual((ROOT/'source/art/consumer-qualification-v0096/provenance/later22_producer.py').read_text().count('from PIL import Image'),1)
         self.assertIn("python: ['3.12', '3.14']",workflow)
         self.assertIn('    timeout-minutes: 12',workflow)
@@ -163,7 +163,19 @@ class ArtCIDependencyContract(unittest.TestCase):
         for forbidden in ['deploy-pages','upload-pages-artifact','pages: write','id-token: write']:
             self.assertNotIn(forbidden,site)
         checks=[line.strip() for line in workflow.splitlines() if line.strip().startswith('python -B tests/')]
-        self.assertEqual(checks,['python -B tests/test_ossuary_buttress.py', 'python -B tests/test_art.py', 'python -B tests/test_actor_body_art_ledger.py', 'python -B tests/test_main_body_selftest_contract.py', 'python -B tests/test_build_iterations.py', 'python -B tests/test_macos_archive_identity.py', 'python -B tests/test_macos_import.py', 'python -B tests/test_macos_recorded_audio.py', 'python -B tests/test_seal_guardians.py', 'python -B tests/test_seal_guardian_save_contract.py', 'python -B tests/test_seal_guardian_fixture_contract.py', 'python -B tests/test_wall_architecture.py', 'python -B tests/test_floor_wall_contact_contract.py', 'python -B tests/test_terrain_legacy_fixture_contract.py', 'python -B tests/test_art_consumer_compatibility.py', 'python -B tests/test_actor_raw_metadata_privacy.py', 'python -B tests/test_worker_regions.py', 'python -B tests/test_weapon_raster_ledger.py', 'python -B tests/test_rivet_forward_art_ledger.py', 'python -B tests/test_threshold_art_ledger.py', 'python -B tests/test_title_theme.py'])
+        self.assertEqual(checks,['python -B tests/test_ossuary_buttress.py', 'python -B tests/test_art.py',
+            'python -B tests/test_intake_chapter_runtime.py', 'python -B tests/test_actor_body_art_ledger.py',
+            'python -B tests/test_main_body_selftest_contract.py', 'python -B tests/test_build_iterations.py',
+            'python -B tests/test_macos_archive_identity.py', 'python -B tests/test_macos_import.py',
+            'python -B tests/test_macos_recorded_audio.py', 'python -B tests/test_seal_guardians.py',
+            'python -B tests/test_seal_guardian_save_contract.py', 'python -B tests/test_seal_guardian_fixture_contract.py',
+            'python -B tests/test_wall_architecture.py', 'python -B tests/test_floor_wall_contact_contract.py',
+            'python -B tests/test_terrain_legacy_fixture_contract.py',
+            'python -B tests/test_art_consumer_compatibility.py',
+            'python -B tests/test_art_consumer_compatibility_v0098.py',
+            'python -B tests/test_actor_raw_metadata_privacy.py', 'python -B tests/test_worker_regions.py',
+            'python -B tests/test_weapon_raster_ledger.py', 'python -B tests/test_rivet_forward_art_ledger.py',
+            'python -B tests/test_threshold_art_ledger.py', 'python -B tests/test_title_theme.py'])
 
 
 

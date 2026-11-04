@@ -89,7 +89,8 @@ def validate_atlas(data):
     return {'dimensions':list(dims),'rgba8_pixel_sha256':sha(pixels),'pose_rgba8_sha256':cells}
 
 
-CONSUMER_COMPAT_SHA = "c36805df8ba2a145548722f78608b3310a567c00b272767689e5b8b2078faf46"
+# Exact additive v098 consumer bridge; immutable v097 receipt pins are separate.
+CONSUMER_COMPAT_SHA = "e77e0d2546896688f202292e483f24411c5e42b71cae3d37e5f3456d22c075f8"
 def consumer_compatibility(root):
     path=safe_rel(Path(root),"tools/art_consumer_compatibility.py",label="exact current consumer helper",allowed_roots={"tools"})
     if path.is_symlink() or sha(path.read_bytes())!=CONSUMER_COMPAT_SHA: fail("exact reviewed consumer compatibility helper required")

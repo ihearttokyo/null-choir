@@ -132,6 +132,11 @@ func draw_state() -> Dictionary:
 			match interaction.get("kind",""):
 				"key": prompt = "WALK OVER TO RECOVER "+str(interaction.get("key","")).to_upper()+" SEAL"
 				"story": prompt = "READ MAINTENANCE RECORD"
+				"intake_machine":
+					if interaction.get("machine_id","") == "skin_bell":
+						prompt = "DAMP BELL PRESSURE" if interaction.get("mode","") == "coupled" else "RECOUPLE BELL PRESSURE"
+					elif interaction.get("machine_id","") == "siphon_heart":
+						prompt = "SHUNT RETURN FLOW" if interaction.get("mode","") == "recirculate" else "RECIRCULATE RETURN FLOW"
 				"exit":
 					prompt = "DESCEND"
 					for id in interaction.get("requires_defeated",[]):

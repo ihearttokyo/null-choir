@@ -1,6 +1,10 @@
 extends "res://tests/test_profile_workload.gd"
 
 const SavedCampaign = preload("res://scripts/campaign.gd")
+const NEUTRAL_INTAKE_MACHINERY = {"version":1,"machines":{"skin_bell":{"mode":"coupled","operated":false},"siphon_heart":{"mode":"recirculate","operated":false}}}
+# Independent literal: a legacy Heart entry with no prior supply ledger migrates
+# to the exact authored four-reservoir stock, without claims or spawned loot.
+const HEART_DEFAULT_EARNED = {"version":1,"revision":1,"loot_drops":[],"loot_claimed":[],"healing_remaining":{"heart_reservoir_entry":35,"heart_reservoir_blood":25,"heart_reservoir_ivory":25,"heart_reservoir_final":40}}
 var owns_profile: bool = false
 
 # Passive diagnostics only: invoke each production restoration method once and
@@ -55,9 +59,17 @@ func run() -> void:
 	document.merge({"version":2,"difficulty":1,"level_index":7,"discoveries":[],"explored":[],"checkpoint":entry.duplicate(true),"level_start":entry.duplicate(true)},true)
 	var input_image: PackedByteArray = var_to_bytes(document)
 	var migrated_document: Dictionary = document.duplicate(true)
-	for snapshot in [migrated_document,migrated_document.checkpoint,migrated_document.level_start]: snapshot.floor_revision = 2
+	migrated_document.version = 3
+	for snapshot in [migrated_document,migrated_document.checkpoint,migrated_document.level_start]:
+		snapshot.floor_revision = 2
+		snapshot.intake_machinery = NEUTRAL_INTAKE_MACHINERY.duplicate(true)
+		snapshot.earned_supply = HEART_DEFAULT_EARNED.duplicate(true)
+		snapshot.shot_sequence = [0,0,0,0,0,0]
+		snapshot.repeater_heat = 0.0
+		snapshot.seal_drops = []
+		snapshot.legacy_exit_wardens = []
 	var independent = SavedCampaign.new()
-	if not expect(independent.from_dict(document) and independent.to_dict() == migrated_document and var_to_bytes(document) == input_image,"Prepared historical Heart1→2 changes only three floor labels, preserving all defaults/sentinels and caller input"):
+	if not expect(independent.from_dict(document) and independent.to_dict() == migrated_document and var_to_bytes(document) == input_image,"Prepared historical Heart1→current adds floor/machine labels and independently specified legacy defaults, preserving all other resources/sentinels and caller input"):
 		await finish(1)
 		return
 	# Retain original floor0 coverage as an explicitly prepared legacy control;
@@ -67,7 +79,7 @@ func run() -> void:
 	for snapshot in [legacy,legacy.checkpoint,legacy.level_start]: snapshot.erase("floor_revision")
 	var legacy_image: PackedByteArray = var_to_bytes(legacy)
 	var legacy_state = SavedCampaign.new()
-	if not expect(legacy_state.from_dict(legacy) and legacy_state.to_dict() == migrated_document and var_to_bytes(legacy) == legacy_image,"Prepared floor0→2 retains the same finite default resources and immutable input"):
+	if not expect(legacy_state.from_dict(legacy) and legacy_state.to_dict() == migrated_document and var_to_bytes(legacy) == legacy_image,"Prepared floor0→current retains the same finite default resources and immutable input"):
 		await finish(1)
 		return
 	var future: Dictionary = migrated_document.duplicate(true)
@@ -87,7 +99,10 @@ func run() -> void:
 		await finish(1)
 		return
 	var reload = SavedCampaign.new()
-	if not expect(reload.load_progress(progress) and reload.to_dict() == migrated_document,"Atomic current2 save roundtrip preserves the independently migrated Heart image"):
+	var disk_expected: Dictionary = migrated_document.duplicate(true)
+	for snapshot in [disk_expected,disk_expected.checkpoint,disk_expected.level_start]:
+		snapshot.earned_supply = JSON.parse_string(JSON.stringify(snapshot.earned_supply,"",true,true))
+	if not expect(reload.load_progress(progress) and reload.to_dict() == disk_expected,"Atomic current-schema save roundtrip preserves the independently migrated Heart image under canonical JSON numeric types"):
 		await finish(1)
 		return
 	# Now stage the unchanged PREPARED historical1 bytes at this same owned path.

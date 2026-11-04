@@ -3,8 +3,8 @@ extends VBoxContainer
 # Presentation only: receives a detached overview, never a Campaign or Main.
 const VIEWS = ["intake", "foundry", "processional", "reliquary", "nursery", "ossuary", "inversion", "heart"]
 # Explicit approved runtime mapping; stable chapter IDs remain unchanged.
-# Three unqualified paintings retain their prior runtime assets.
-const ART_FILES = ["intake-builtin-v4.png", "foundry-pro-v2.jpg", "processional-pro-v2.jpg", "reliquary-builtin-v3.png", "nursery-builtin-v3.png", "ossuary-pro-v2.jpg", "inversion-pro-v2.jpg", "heart-pro-v2.jpg"]
+# Scoped native Intake upgrade; the other seven chapter mappings are preserved.
+const ART_FILES = ["intake-native-v16.png", "foundry-pro-v2.jpg", "processional-pro-v2.jpg", "reliquary-builtin-v3.png", "nursery-builtin-v3.png", "ossuary-pro-v2.jpg", "inversion-pro-v2.jpg", "heart-pro-v2.jpg"]
 
 static func art_path(index: int) -> String:
 	if index < 0 or index >= ART_FILES.size(): return ""

@@ -4,6 +4,7 @@ const BuildInfo = preload("res://scripts/build_info.gd")
 const SealGuardians = preload("res://scripts/seal_guardians.gd")
 const EarnedRuntime = preload("res://scripts/earned_supply_runtime.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const IntakeMachineryState = preload("res://scripts/intake_machinery.gd")
 const Narrative = preload("res://scripts/narrative.gd")
 const Level = preload("res://scripts/level.gd")
 const Player = preload("res://scripts/player.gd")
@@ -686,11 +687,74 @@ func nearest_interaction() -> Dictionary:
 		if not hit.is_empty() and hit.collider != level.doors.get(spec.id): continue
 		nearest = spec
 		distance = d
+	var machine: Dictionary = _nearest_intake_machine_interaction(distance)
+	if not machine.is_empty(): return machine
 	return nearest
+
+func _nearest_intake_machine_interaction(max_distance: float = 4.5) -> Dictionary:
+	if not Engine.is_in_physics_frame() or not playing or state.level_index != 0 or _scene_level_index != 0:
+		return {}
+	if not is_instance_valid(level) or level.is_queued_for_deletion() or level.layout.data.get("id","") != "intake":
+		return {}
+	if not is_instance_valid(player) or not player._current_map(): return {}
+	var nearest: Dictionary = {}
+	var distance: float = minf(max_distance,2.8)
+	for id in IntakeMachineryState.IDS:
+		if not level.intake_machine_controls.has(id): continue
+		var control: Dictionary = level.intake_machine_controls[id]
+		var contact: Variant = control.get("contact")
+		if not is_instance_valid(contact) or not contact is Node3D or contact.is_queued_for_deletion(): continue
+		var location: Vector3 = contact.global_position
+		var d: float = player.global_position.distance_to(location)
+		if d >= distance: continue
+		if not _intake_service_side_accepts(location,control.outward,player.global_position): continue
+		var aim: Vector3 = location
+		var direction: Vector3 = -player.camera.global_basis.z
+		if direction.dot((aim-player.camera.global_position).normalized()) < 0.4: continue
+		var ray = PhysicsRayQueryParameters3D.create(player.camera.global_position,aim,1)
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
+		var current: String = str(state.intake_machinery.machines[id].mode)
+		var choices: Array = IntakeMachineryState.MODES[id]
+		var next_mode: String = choices[1] if current == choices[0] else choices[0]
+		nearest = {"id":id,"kind":"intake_machine","machine_id":id,"mode":current,"next_mode":next_mode,"contact":location}
+		distance = d
+	return nearest
+
+func _intake_service_side_accepts(contact: Vector3, outward: Vector3, actor_position: Vector3) -> bool:
+	# The service-facing cone is bound to the actual authored niche/valve face.
+	# This is not a tall opaque-hero collider claim; existing world geometry owns LOS.
+	var service_side: Vector3 = actor_position-contact
+	service_side.y = 0.0
+	return service_side.length_squared() >= 0.01 and service_side.normalized().dot(outward.normalized()) >= 0.55
+
+func _operate_intake_machine(id: String) -> bool:
+	if not Engine.is_in_physics_frame() or id not in IntakeMachineryState.IDS:
+		return false
+	var target: Dictionary = _nearest_intake_machine_interaction()
+	if target.is_empty() or target.get("id","") != id: return false
+	var previous: Dictionary = IntakeMachineryState.copy_valid(state.intake_machinery)
+	var next: Dictionary = IntakeMachineryState.toggle(previous,id)
+	if next.is_empty() or not state.set_intake_machinery(next): return false
+	if _save() != OK:
+		state.set_intake_machinery(previous)
+		level.present_intake_machinery(previous)
+		return false
+	if not level.present_intake_machinery(next,true):
+		# The loaded service contract is prevalidated at Level build. Preserve the
+		# just-saved state rather than inventing a second persistence transaction.
+		notify("MACHINE MEMORY SAVED; LOCAL PRESENTATION UNAVAILABLE",8)
+		return false
+	match id:
+		"skin_bell": notify("BELL PRESSURE DAMPED" if next.machines[id].mode == "damped" else "BELL PRESSURE RECOUPLED")
+		"siphon_heart": notify("RETURN SHUNTED TO LOAD" if next.machines[id].mode == "shunted" else "RETURN RECIRCULATED")
+	return true
 
 func interact() -> void:
 	var spec = nearest_interaction()
 	if spec.is_empty(): return
+	if spec.get("kind","") == "intake_machine":
+		_operate_intake_machine(str(spec.machine_id))
+		return
 	if spec.has("size"):
 		unlock_door(spec.id)
 		return
@@ -1030,9 +1094,13 @@ func _show_chapter_intro(index: int) -> void:
 
 func show_settings() -> void:
 	_show_menu("SETTINGS",[])
-	for option in [["head_bob","Head bob"],["camera_shake","Camera shake"],["reduced_damage_flashes","Reduced damage flashes"],["sound_test_reduced_motion","Sound test: reduced motion"],["invert_y","Invert Y"],["auto_aim","Classic auto-aim"]]:
+	for option in [["head_bob","Head bob",""],["camera_shake","Camera shake",""],
+		["reduced_damage_flashes","Reduced damage flashes","Reduces flash intensity and keeps Intake lamp flicker and machinery motion steady."],
+		["sound_test_reduced_motion","Reduced motion","Keeps Intake lamp flicker and Intake machinery steady; also reduces motion in the Sound test."],
+		["invert_y","Invert Y",""],["auto_aim","Classic auto-aim",""]]:
 		var button = CheckButton.new()
 		button.text = option[1]
+		button.tooltip_text = option[2]
 		button.button_pressed = settings[option[0]]
 		button.toggled.connect(func(value):
 			settings[option[0]] = value

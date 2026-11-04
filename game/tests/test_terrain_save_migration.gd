@@ -5,6 +5,7 @@ extends "res://tests/test_actor_snapshot_trust.gd"
 const LEGACY_CODEC_EXIT_WARDENS = {
 	0:"intake_enemy_19", 1:"foundry_enemy_17", 2:"processional_enemy_23",
 	3:"reliquary_enemy_28", 5:"ossuary_enemy_25", 6:"inversion_enemy_26"}
+const NEUTRAL_INTAKE_MACHINERY = {"version":1,"machines":{"skin_bell":{"mode":"coupled","operated":false},"siphon_heart":{"mode":"recirculate","operated":false}}}
 
 # Independent literal oracle: these staged inputs retire only seal IDs and summoned adds;
 # every authored supply carrier lives and no historical health alias was consumed.
@@ -85,11 +86,12 @@ func run() -> void:
 				return
 			expect(document == before,"Migration leaves input dictionary untouched")
 			var migrated = state.to_dict()
-			expect(migrated.version == 2 and migrated.floor_revision == 1,"Migrated current revision is explicit")
+			expect(migrated.version == 3 and migrated.floor_revision == 1,"Migrated current revision is explicit")
 			for envelope in ["current","checkpoint","level_start"]:
 				var old: Dictionary = before if envelope == "current" else before[envelope]
 				var new: Dictionary = migrated if envelope == "current" else migrated[envelope]
 				expect(new.floor_revision == 1,"Every envelope records current floor")
+				expect(new.intake_machinery == NEUTRAL_INTAKE_MACHINERY,"Legacy migration initializes independent neutral machinery")
 				expect(new.seal_drops == [],"Collected legacy seals do not acquire drops during terrain migration")
 				expect(new.legacy_exit_wardens == ([LEGACY_CODEC_EXIT_WARDENS[index]] if LEGACY_CODEC_EXIT_WARDENS.has(index) else []),"Only six exact new exit conditions are grandfathered")
 				for field in old:
@@ -107,7 +109,7 @@ func run() -> void:
 					expect(absf(b.position[1]-expected_actor_y) < 0.00001,"Triangulated capsule support retains signed actor hover/fall clearance")
 					expect(a.id == b.id and a.hp == b.hp and a.yaw == b.yaw and a.alerted == b.alerted and a.position[0] == b.position[0] and a.position[2] == b.position[2],"Full actor identity/resources/XZ preserved")
 			var again = Campaign.new()
-			expect(again.from_dict(migrated) and again.to_dict() == migrated,"Version2 reload is exactly idempotent")
+			expect(again.from_dict(migrated) and again.to_dict() == migrated,"Version3 reload is exactly idempotent")
 			for envelope in ["current","checkpoint","level_start"]:
 				for defect in ["old-below-floor","nonfinite","overflow","future","mixed-revision","health","future-floor","zero-v2","nan","revision-bool","revision-fraction"]:
 					var bad = document.duplicate(true)
@@ -140,7 +142,7 @@ func run() -> void:
 				print("DISK_TRACE save_error=",save_error," loaded=",loaded)
 				for field in disk_expected:
 					if again.to_dict().get(field) != disk_expected[field]: print("DISK_DIFF ",field," expected=",disk_expected[field]," actual=",again.to_dict().get(field))
-			expect(save_error == OK and loaded and again.to_dict() == disk_expected,"Actual v2 atomic disk codec is idempotent")
+			expect(save_error == OK and loaded and again.to_dict() == disk_expected,"Actual v3 atomic disk codec is idempotent")
 			for values in [[0.0,0.0,0.0],[-64.0,-100.0,-64.0]]:
 				var recoverable = document.duplicate(true)
 				for snapshot in [recoverable,recoverable.checkpoint,recoverable.level_start]: snapshot.position = values.duplicate()
@@ -148,13 +150,13 @@ func run() -> void:
 				expect(control.from_dict(recoverable) and control.to_dict().position == values and control.checkpoint.position == values and control.level_start.position == values,"Sentinel and outside-floor recovery poses are preserved for Main")
 			var fresh = Campaign.new()
 			fresh.new_campaign(mode)
-			if index == 0: expect(fresh.floor_revision == 1 and fresh.to_dict().version == 2 and fresh.level_start.floor_revision == 1,"New campaign labels current authored floor")
+			if index == 0: expect(fresh.floor_revision == 1 and fresh.to_dict().version == 3 and fresh.level_start.floor_revision == 1,"New campaign labels current authored floor")
 			fresh.level_index = index-1
 			fresh.complete_level()
 			expect(fresh.floor_revision == 1 and fresh.checkpoint.floor_revision == 1,"Completion labels destination floor")
 			if index == 7:
 				fresh.complete_level()
-				expect(fresh.to_dict().version == 1 and fresh.level_index == 8 and Campaign.new().from_dict(fresh.to_dict()),"Completed campaign resets retired floor labels and remains loadable")
+				expect(fresh.to_dict().version == 3 and fresh.level_index == 8 and Campaign.new().from_dict(fresh.to_dict()),"Completed campaign resets retired floor labels and remains loadable")
 			state.restore_checkpoint()
 			var recovered = migrated.duplicate(true)
 			recovered.merge(migrated.checkpoint,true)
@@ -189,13 +191,15 @@ func run() -> void:
 func expected_legacy_codec(document: Dictionary, index: int) -> Dictionary:
 	if index < 0 or index >= LEGACY_CODEC_EARNED.size(): return {}
 	var expected = document.duplicate(true)
+	expected.version = 3
 	for snapshot in [expected,expected.checkpoint,expected.level_start]:
-		if snapshot.has("seal_drops") or snapshot.has("legacy_exit_wardens") or snapshot.has("shot_sequence") or snapshot.has("repeater_heat") or snapshot.has("earned_supply"): return {}
+		if snapshot.has("seal_drops") or snapshot.has("legacy_exit_wardens") or snapshot.has("shot_sequence") or snapshot.has("repeater_heat") or snapshot.has("earned_supply") or snapshot.has("intake_machinery"): return {}
 		# Every authored bearer is living in this input. Both old floor seals were
 		# collected, so no pending corpse is invented or enemy death fabricated.
 		snapshot["shot_sequence"] = [0,0,0,0,0,0]
 		snapshot["repeater_heat"] = 0.0
 		snapshot["earned_supply"] = LEGACY_CODEC_EARNED[index].duplicate(true)
+		snapshot["intake_machinery"] = NEUTRAL_INTAKE_MACHINERY.duplicate(true)
 		snapshot["seal_drops"] = []
 		snapshot["legacy_exit_wardens"] = [LEGACY_CODEC_EXIT_WARDENS[index]] if LEGACY_CODEC_EXIT_WARDENS.has(index) else []
 	return expected
@@ -283,6 +287,7 @@ func staged_document(index: int, mode: int) -> Dictionary:
 		snapshot.erase("shot_sequence")
 		snapshot.erase("repeater_heat")
 		snapshot.erase("earned_supply")
+		snapshot.erase("intake_machinery")
 		snapshot.keys = keys
 		for key in layout.data.interactions:
 			if key.kind == "key" and not key.id in snapshot.removed: snapshot.removed.append(key.id)
@@ -323,6 +328,10 @@ func staged_document(index: int, mode: int) -> Dictionary:
 	document.level_start.health = 97
 	document.level_start.ammo[1] = 88
 	document.level_start.position = [0.0,0.0,0.0]
+	# The fixture data above is the original revisionless floor, hence schema1.
+	# Campaign.to_dict now always emits schema3; retain the authentic historical
+	# schema explicitly while keeping the full independently authored legacy book.
+	document.version = 1
 	return document
 
 func mesh_witness(layout) -> void:

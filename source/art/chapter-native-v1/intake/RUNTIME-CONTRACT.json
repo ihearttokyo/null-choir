@@ -1,0 +1,44 @@
+{
+  "schema": "null-choir-intake-native-chapter-v1",
+  "master_sha256": "6deedddb554b21953696bf0ffb0a15361bcc4ea08aa6b886e154f27172061daf",
+  "master_exr_sha256": "f426683f6ae7f92666ba86bdb03a3041d53f64afb17c80778c115c531ee63ef0",
+  "master_dimensions": [
+    8192,
+    4608
+  ],
+  "master_png_depth": 16,
+  "pillow_version": "12.2.0",
+  "runtime_file": "game/assets/art/descent/intake-native-v16.png",
+  "runtime_sha256": "53aa3e20713d71852e7865c7522e0ed2c25b2f733817a057419f29e11b4fecff",
+  "runtime_dimensions": [
+    1280,
+    720
+  ],
+  "editable_inputs": [
+    {
+      "path": "source/art/chapter-native-v1/intake/intake-master-v16.blend",
+      "sha256": "a808d3f5c7d96615752500eb891af469f35bb72d01d0b260ce8e00c2a227ae9b"
+    },
+    {
+      "path": "tools/render_intake_chapter_tiled_v16.py",
+      "sha256": "02e88bbb2a8f9cb42088d44c4b6c9da0d134858f9b89c4c7657d8c308d49fa24"
+    },
+    {
+      "path": "tools/build_intake_chapter_runtime.py",
+      "sha256": "9827c6e14b340ec044ec8480b8cb7e8b4e92ae84805387d101f197b5d0e90f06"
+    },
+    {
+      "path": "source/art/chapter-native-v1/intake/materials-v12/myocardium-albedo-v1.png",
+      "sha256": "2d4126412fd5ce742567571ea9c0d0c0e05930fce752ef46906866d34e7279cb"
+    },
+    {
+      "path": "source/art/chapter-native-v1/intake/materials-v12/membrane-albedo-v1.png",
+      "sha256": "fc912523c0f2991a1a3ae111b02ee4c9184811263f2a7e0ba19cfa1886bcd23b"
+    },
+    {
+      "path": "source/art/chapter-native-v1/intake/NATIVE-RENDER-RECEIPT.json",
+      "sha256": "bf2894f50d030e7e29e981cf292f0b04a57fc3052bc7dd2d0853cf15cda5406f"
+    }
+  ],
+  "scope": "Only Intake chapter consumer; other seven chapter mappings and historical eight-master ledger preserved. Genuine native camera render, not8K surface textures. Full feature/package/delivery acceptance separate."
+}

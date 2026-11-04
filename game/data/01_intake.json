@@ -2094,7 +2094,7 @@
         0.3
       ],
       "energy": 3.4,
-      "range": 14,
+      "range": 20,
       "fixture_yaw": 90
     },
     {
@@ -2109,7 +2109,7 @@
         0.3
       ],
       "energy": 3.4,
-      "range": 14,
+      "range": 20,
       "fixture_yaw": 270
     },
     {
@@ -2124,7 +2124,7 @@
         0.3
       ],
       "energy": 3.4,
-      "range": 14,
+      "range": 20,
       "fixture_yaw": 90
     },
     {
@@ -2139,7 +2139,7 @@
         0.3
       ],
       "energy": 3.4,
-      "range": 14,
+      "range": 20,
       "fixture_yaw": 270
     },
     {
@@ -2154,7 +2154,7 @@
         0.3
       ],
       "energy": 3.4,
-      "range": 14,
+      "range": 20,
       "fixture_yaw": 90,
       "id": "intake_nave_return"
     },
@@ -2170,7 +2170,7 @@
         0.3
       ],
       "energy": 3.4,
-      "range": 14,
+      "range": 20,
       "fixture_yaw": 270
     },
     {
@@ -2285,8 +2285,24 @@
         0.3
       ],
       "energy": 3.4,
-      "range": 14,
+      "range": 24,
       "fixture_yaw": 90
+    },
+    {
+      "cell": [
+        20.15,
+        13.4
+      ],
+      "height": 1.8,
+      "color": [
+        1,
+        0.59,
+        0.3
+      ],
+      "energy": 3.4,
+      "range": 22,
+      "fixture_yaw": 90,
+      "id": "intake_wheel_readability"
     },
     {
       "cell": [

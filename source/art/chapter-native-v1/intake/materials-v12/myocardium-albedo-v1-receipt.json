@@ -1,0 +1,10 @@
+{
+  "path": "source/art/chapter-native-v1/intake/materials-v12/myocardium-albedo-v1.png",
+  "sha256": "2d4126412fd5ce742567571ea9c0d0c0e05930fce752ef46906866d34e7279cb",
+  "bytes": 3018926,
+  "width": 1254,
+  "height": 1254,
+  "mode": "RGB",
+  "origin": "built-in image_gen, original generated flat material, not scene/reference projection",
+  "native8K_texture": false
+}

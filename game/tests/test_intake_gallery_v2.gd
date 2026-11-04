@@ -44,6 +44,8 @@ func _initialize() -> void:
 		document.version = 1 if revision == 0 else 2
 		document.checkpoint = resources.duplicate(true)
 		document.level_start = resources.duplicate(true)
+		# The historical fixture is reconstructed from a current image.
+		for snapshot in [document,document.checkpoint,document.level_start]: snapshot.erase("intake_machinery")
 		var before = document.duplicate(true)
 		var accepted: bool = state.from_dict(document)
 		expect(accepted,"Production migration accepts floor "+str(revision)+" to2")
