@@ -32,17 +32,19 @@ class BuildIterations(unittest.TestCase):
             path.write_text(text)
         return root
 
-    def test_current97_metadata_exact(self):
+    def test_current_allocated_metadata_exact(self):
         current = json.loads((ROOT / build.LEDGER).read_text())
-        self.assertEqual(build.validate(current), 97)
+        active = build.active_identity(current)
+        self.assertEqual(build.validate(current), active['ordinal'])
         self.assertEqual(current['allocations'][:-1], [
             {'ordinal': 94, 'candidate': 'seal-wardens-and-dimensional-walls', 'status': 'failed',
              'failure_reason': 'Committed production state 4b437a8: verified P1 wall front-face winding defect; ordinal94 retired, no release.'},
             {'ordinal': 95, 'candidate': 'seal-wardens-dimensional-walls-frontfaces', 'status': 'reserved'},
             {'ordinal': 96, 'candidate': 'earned-arsenal-momentum-local-horror', 'status': 'reserved'},
+            {'ordinal': 97, 'candidate': 'readable-pursuit-autorun', 'status': 'reserved'},
         ])
-        self.assertEqual(current['allocations'][-1], {
-            'ordinal': 97, 'candidate': 'readable-pursuit-autorun', 'status': 'reserved'})
+        self.assertEqual(current['allocations'][-1]['ordinal'], active['ordinal'])
+        self.assertEqual(current['allocations'][-1]['status'], 'reserved')
         self.assertEqual(build.identity(97), {
             'ordinal': 97, 'version': '0.097', 'display_name': 'Null Choir v0.097',
             'app_name': 'Null Choir v0.097.app', 'archive_name': 'Null-Choir-v0.097.zip',
@@ -248,11 +250,12 @@ class BuildIterations(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('null_choir_macos_version_test', ROOT / 'tools/build_macos.py')
         mac = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mac)
-        self.assertEqual(mac.OUTPUT.name, 'Null-Choir-v0.097.zip')
-        app = Path('/synthetic/Null Choir v0.097.app')
-        info = {'CFBundleName': 'Null Choir v0.097', 'CFBundleIdentifier': 'com.ihearttokyo.nullchoir',
-                'CFBundleDisplayName': 'Null Choir v0.097',
-                'CFBundleShortVersionString': '0.097', 'CFBundleVersion': '97'}
+        current = build.active_identity(json.loads((ROOT / build.LEDGER).read_text()))
+        self.assertEqual(mac.OUTPUT.name, current['archive_name'])
+        app = Path('/synthetic') / current['app_name']
+        info = {'CFBundleName': current['display_name'], 'CFBundleIdentifier': 'com.ihearttokyo.nullchoir',
+                'CFBundleDisplayName': current['display_name'],
+                'CFBundleShortVersionString': current['version'], 'CFBundleVersion': current['cfbundle_version']}
         mac.check_build_identity(app, info)
         with self.assertRaises(ValueError): mac.check_build_identity(Path('/synthetic/Alpha4.app'), info)
         for key, value in (('CFBundleName', 'NULL CHOIR'), ('CFBundleDisplayName', 'Preview07'),
@@ -336,9 +339,13 @@ class FreshExportNormalization(unittest.TestCase):
                                   for p in app.rglob('*') if p.is_file() and p.name != 'Info.plist'})
 
     def test_foreign_stale_missing_metadata_refused_before_mutation(self):
+        current = build.active_identity(json.loads((ROOT / build.LEDGER).read_text()))
+        next_version = build.identity(current['ordinal'] + 1)
         for key, value in [('CFBundleIdentifier', 'com.foreign.game'), ('CFBundleName', 'FOREIGN'),
                            ('CFBundleDisplayName', 'FOREIGN'), ('CFBundleShortVersionString', '0.094'),
-                           ('CFBundleVersion', '96'), ('CFBundleVersion', '98'),
+                           ('CFBundleVersion', '96'),
+                           ('CFBundleShortVersionString', next_version['version']),
+                           ('CFBundleVersion', next_version['cfbundle_version']),
                            ('CFBundleExecutable', '../outside'), ('CFBundleExecutable', 'missing')]:
             with self.subTest(key=key, value=value):
                 app = self.fixture(self.temporary())
@@ -392,7 +399,8 @@ class FreshExportNormalization(unittest.TestCase):
     def test_failed_last_after_builder_import_refuses_before_patch(self):
         root = self.temporary(); app = self.fixture(root)
         ledger = json.loads((ROOT / build.LEDGER).read_text())
-        failed = build.mark_failed(ledger, ledger['allocations'][-1]['candidate'], 97, 'fixture failure')
+        current_ordinal = build.validate(ledger)
+        failed = build.mark_failed(ledger, ledger['allocations'][-1]['candidate'], current_ordinal, 'fixture failure')
         (root / build.LEDGER).parent.mkdir(parents=True)
         (root / build.LEDGER).write_text(json.dumps(failed))
         before = (app / 'Contents/Info.plist').read_bytes()

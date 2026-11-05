@@ -65,7 +65,9 @@ def main():
         home = Path(tmp)/'validation-home'
         home.mkdir()
         env = {**os.environ, 'HOME':str(home), 'XDG_DATA_HOME':str(home/'data'), 'XDG_CONFIG_HOME':str(home/'config')}
-        result = subprocess.run([str(binary),'--headless','--audio-driver','CoreAudio','--','--verify-export'],capture_output=True,text=True,timeout=30,env=env)
+        # This exercises all eight scenes/audio/weapons, not startup/FPS.
+        # The measured full verifier needs ~35s on the release host; keep a bounded hang guard.
+        result = subprocess.run([str(binary),'--headless','--audio-driver','CoreAudio','--','--verify-export'],capture_output=True,text=True,timeout=60,env=env)
         output = result.stdout+result.stderr
         assert result.returncode == 0 and 'PASS packaged' in output and 'ERROR:' not in output, output
         assert 'Foundry' in output, 'Packaged second-level load/MIDI/art acceptance missing'

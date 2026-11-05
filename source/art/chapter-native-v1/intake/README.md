@@ -2,7 +2,7 @@
 
 ## Selected scene
 
-`intake-master-v16.blend` is the self-contained editable scene frozen after independent whole-preview and actual native-detail craft review. **Full-master pixel/provenance and actual compact-UI gates pass; signed-package/current-source/release acceptance remain pending.** See the [major-feature register](../../../../docs/MAJOR-FEATURE-PRIORITIES.md).
+`intake-master-v16.blend` is the self-contained editable scene frozen after independent whole-preview and actual native-detail craft review. **Full-master pixel/provenance and actual compact-UI gates pass. This is the scoped Intake art master; overall game and release status remain in the major-feature register.** See the [major-feature register](../../../../docs/MAJOR-FEATURE-PRIORITIES.md).
 
 - Scene SHA-256: `a808d3f5c7d96615752500eb891af469f35bb72d01d0b260ce8e00c2a227ae9b`.
 - Blender **5.2.2**; editable geometry, materials, lights, camera and packed images; no linked libraries.

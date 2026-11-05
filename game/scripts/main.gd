@@ -1694,6 +1694,8 @@ func _export_art_checks() -> Dictionary:
 	for node in level.get_children():
 		if node.scene_file_path.get_extension() != "glb": continue
 		var art = node.scene_file_path.get_file().get_basename()
+		if art == "intake_heart_frame_v2" and _export_intake_siphon_heart_alias_is_valid(node):
+			art = "siphon_heart"
 		var parts = [node]+node.find_children("*","MeshInstance3D",true,false)
 		var meshes = parts.filter(func(part): return part is MeshInstance3D)
 		if meshes.any(func(part): return part.mesh != null and part.mesh.get_surface_count() > 0):
@@ -1743,7 +1745,44 @@ func _export_art_checks() -> Dictionary:
 	checks["earned_marker_negative_controls"] = _export_earned_negative_controls()
 	for art in expected_art:
 		checks["art_"+art] = models.get(art,0) == expected_art[art] if art.begins_with("marker_") else models.get(art,0) >= expected_art[art]
+	if str(level.layout.data.get("id","")) == "intake":
+		# A different GLB whose basename happens to be the logical ID must not
+		# satisfy the dedicated Intake frame-and-service contract.
+		var heart_hero: Node = level.get_node_or_null("siphon_heart")
+		checks["art_siphon_heart"] = bool(checks.get("art_siphon_heart",false)) and _export_intake_siphon_heart_alias_is_valid(heart_hero)
 	return checks
+
+func _export_intake_siphon_heart_alias_is_valid(hero: Node) -> bool:
+	# This narrowly-scoped alias exists only because the Intake frame payload
+	# intentionally keeps the logical hero ID while the service remains a child.
+	if not is_instance_valid(level) or not is_instance_valid(hero) or not hero is Node3D: return false
+	if str(level.layout.data.get("id","")) != "intake": return false
+	if hero.name != "siphon_heart" or hero.scene_file_path != Level.INTAKE_HEART_FRAME_SCENE: return false
+	var service: Variant = level.intake_machine_services.get("siphon_heart")
+	if not service is Dictionary or service.get("id","") != "siphon_heart" or service.get("hero") != hero: return false
+	var assembly: Variant = service.get("assembly")
+	if not assembly is Node3D or not is_instance_valid(assembly): return false
+	if assembly.get_parent() != hero or assembly.scene_file_path != Level.INTAKE_SERVICE_SCENES.get("siphon_heart",""): return false
+	var source_root: Variant = service.get("source_root")
+	var roles: Variant = service.get("roles")
+	if not source_root is Node3D or not is_instance_valid(source_root) or not roles is Dictionary: return false
+	if source_root.name != "HeartServiceRoot": return false
+	if source_root != assembly:
+		if assembly.get_child_count() != 1 or source_root.get_parent() != assembly or not level._intake_identity_transform(assembly): return false
+	if not level._intake_service_root_transform_is_valid("siphon_heart",source_root): return false
+	for part in roles.values():
+		if not part is Node3D or not is_instance_valid(part): return false
+	if not level._intake_service_hierarchy_is_valid("siphon_heart",source_root,roles): return false
+	var core: Variant = roles.get("anatomy_core")
+	if not core is MeshInstance3D or not is_instance_valid(core) or core != source_root.find_child("HeartAnatomyCore",true,false): return false
+	var core_mesh: Mesh = core.mesh
+	if core_mesh == null or not is_instance_valid(core_mesh) or core_mesh.get_surface_count() < 1: return false
+	for surface in range(core_mesh.get_surface_count()):
+		var arrays: Array = core_mesh.surface_get_arrays(surface)
+		if arrays.size() <= Mesh.ARRAY_VERTEX: return false
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if vertices.is_empty(): return false
+	return true
 
 func _export_title_audio_checks() -> Dictionary:
 	var checks = {
