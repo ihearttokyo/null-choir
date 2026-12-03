@@ -167,3 +167,17 @@ the 16 short chapter-entry interior samples all exceeded 30 fps 1% low
 This feasibility trace used Dummy audio and separated setup/capture
 overhead. It does not establish the sustained, crowded encounter and
 reservoir workloads, the exact exported app, or physical presentation.
+
+## Short v0.099 check (3 December)
+
+The exact opening-and-runtime source in 27ae25f passed the approved short
+scope on Apple M4 with normal Mobile/Metal rendering, VSync enabled and a
+1280×720 logical / 2560×1440 root viewport. The run used CoreAudio with the
+isolated master muted. The lowest individual 1% low across 18 ordinary and
+reduced-effects opening/chapter-entry workloads was **42.72 fps** (ordinary
+Intake: 128 intervals; 23.408 ms mean of the slowest two; 36.398 ms
+maximum). All 4,234 draw callbacks remain in the raw record; explicitly
+phased loads and PNG readbacks are separate from those active samples.
+Independent recomputation reproduced the result. This is engine draw
+cadence, not physical presentation, packed-app cadence or sustained play.
+The following verifier-only change does not run during ordinary play.

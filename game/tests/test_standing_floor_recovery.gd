@@ -226,7 +226,7 @@ func check_invalid_documents() -> void:
 			var target: Dictionary = invalid if name=="current" else invalid[name]
 			match defect:
 				"duplicate": target.actors.append(target.actors[0].duplicate(true))
-				"future": invalid.version = 3
+				"future": invalid.version = Main.Campaign.CURRENT_VERSION+1
 				"malformed": target.actors[0].position = [1,2]
 				"nonfinite": target.actors[0].position[1] = INF
 				"negative-hp": target.actors[0].hp = -1

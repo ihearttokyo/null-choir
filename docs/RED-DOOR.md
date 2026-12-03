@@ -54,12 +54,11 @@ the split doorway/reply reveal, paused timing, silhouette timing, genuine Intake
 handoff, the arranged Intake intermission payoff, abandoning to
 title, and absence of campaign write. Synthetic input is not physical input.
 
-Independent opening review accepted the V8 art and local visibility
-changes in ordinary and reduced-effects renders. The dialogue was then
-rewritten for a clearer first play; final caption and handoff checks are
-tracked separately.
-The shipping frame-cadence, packed-build and delivery gates are separate and
-remain open. Uncoached first play and device listening remain unmeasured.
+Independent opening review accepted the revised premise, V8 art and local
+visibility changes in ordinary and reduced-effects renders. The final
+native route check also verified the rescue and Foundry handoffs.
+The short source-native frame check passed; that result does not qualify the
+packed build, the retained-art GitHub checks, or delivery. Uncoached first play and device listening remain unmeasured.
 Voice performance and late-campaign consequences remain outside this slice.
 
 The isolated candidate passed native traversal and rendering. It also

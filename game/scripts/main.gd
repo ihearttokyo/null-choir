@@ -1678,6 +1678,20 @@ func _verify_registered_weapon(weapon: int, checks: Dictionary, key: String) -> 
 	for name in owned_checks: checks[key+"_"+name]=owned_checks[name]
 	return checks[key+"_pickup"] and checks[key+"_finite_ammo_conservation"] and checks[key+"_typed_snapshot"] and ResourceLoader.exists("res://assets/art/weapons/"+Player.WEAPONS[weapon].asset+".png")
 
+static func _export_indexed_wall_surface_is_complete(arrays: Array, expected_corners: int) -> bool:
+	# Rendering indices enumerate triangle corners; the vertex attributes now
+	# contain only the distinct corners with the same normal and UV.
+	if arrays.size() != Mesh.ARRAY_MAX or expected_corners <= 0 or expected_corners%3 != 0: return false
+	if not arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array or not arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array or not arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array or not arrays[Mesh.ARRAY_INDEX] is PackedInt32Array: return false
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if vertices.is_empty() or normals.size()!=vertices.size() or uvs.size()!=vertices.size() or indices.size()!=expected_corners: return false
+	for index in indices:
+		if index < 0 or index >= vertices.size(): return false
+	return true
+
 func _export_wall_architecture_checks() -> Dictionary:
 	# Source-profile presence/ownership check, not a new wall-art or physics grade.
 	# Existing wall-native contracts own detailed winding/contact qualification.
@@ -1732,7 +1746,7 @@ func _export_wall_architecture_checks() -> Dictionary:
 				var arrays: Array = mesh.mesh.surface_get_arrays(0)
 				var bounds: AABB = mesh.mesh.get_aabb()
 				var wanted: AABB = chunk.bounds[index]
-				if arrays[Mesh.ARRAY_VERTEX].size()!=chunk.counts[index] or arrays[Mesh.ARRAY_NORMAL].size()!=chunk.counts[index] or arrays[Mesh.ARRAY_TEX_UV].size()!=chunk.counts[index] or not bounds.position.is_equal_approx(wanted.position) or not bounds.size.is_equal_approx(wanted.size) or mesh.material_override.cull_mode!=BaseMaterial3D.CULL_BACK or mesh.material_override.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED: draw_valid=false
+				if not _export_indexed_wall_surface_is_complete(arrays,chunk.counts[index]) or not bounds.position.is_equal_approx(wanted.position) or not bounds.size.is_equal_approx(wanted.size) or mesh.material_override.cull_mode!=BaseMaterial3D.CULL_BACK or mesh.material_override.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED: draw_valid=false
 		var expected_faces: int = int(chunk.counts[0])+int(chunk.counts[1])+int(chunk.counts[2])
 		if root.collision_layer!=1 or colliders.size()!=1:
 			collision_valid=false

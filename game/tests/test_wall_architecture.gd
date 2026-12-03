@@ -2,12 +2,13 @@ extends SceneTree
 ## PREPARED ONLY until a separately granted native run. No input/audio/render claims.
 const Walls = preload("res://scripts/wall_architecture.gd")
 const Level = preload("res://scripts/level.gd")
+const Main = preload("res://scripts/main.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	if not check_face_orientation(): return
+	if not check_face_orientation() or not check_export_indices(): return
 	var sloped_samples: int = 0
 	for index in range(8):
 		var level = Level.new()
@@ -95,6 +96,23 @@ func _run() -> void:
 	if not check(sloped_samples > 0,"actual authored sloped boundary coverage"): return
 	print("PASS eight physical wall families, deep recess, old standing capsule, upper-deck fall containment")
 	quit()
+
+func check_export_indices() -> bool:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var part: Array = Walls.profile("intake",4.0,6.0,0)[0]
+	var box: PackedVector3Array = Walls._vertices(part,Vector3.ZERO,Vector3.LEFT,Vector3.FORWARD)
+	Walls._append(tool,box,PackedVector3Array())
+	tool.index()
+	var arrays: Array = tool.commit_to_arrays()
+	if not check(Main._export_indexed_wall_surface_is_complete(arrays,36),"pack verifier admits all indexed wall corners"): return false
+	var corrupt: Array = arrays.duplicate()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX].duplicate()
+	indices[0] = arrays[Mesh.ARRAY_VERTEX].size()
+	corrupt[Mesh.ARRAY_INDEX] = indices
+	if not check(not Main._export_indexed_wall_surface_is_complete(corrupt,36),"pack verifier rejects out-of-range render index"): return false
+	corrupt[Mesh.ARRAY_INDEX] = PackedInt32Array()
+	return check(not Main._export_indexed_wall_surface_is_complete(corrupt,36),"pack verifier rejects a missing index stream")
 
 func check(ok: bool, reason: String) -> bool:
 	if not ok:

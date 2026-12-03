@@ -127,7 +127,9 @@ func check_trust_and_recovery(state, document: Dictionary, old, layout) -> void:
 				"hp": target.actors[0].hp = 0
 				"nan": target.actors[0].position[1] = NAN
 				"malformed": target.actors[0].position = [0,0]
-				"future": invalid.version = 3
+				"future":
+					invalid = migrated.duplicate(true)
+					invalid.version = Campaign.CURRENT_VERSION+1
 				"revision":
 					invalid = migrated.duplicate(true)
 					for snapshot in [invalid,invalid.checkpoint,invalid.level_start]: snapshot.floor_revision = layout.floor_revision()+1
