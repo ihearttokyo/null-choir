@@ -90,7 +90,7 @@ def validate_atlas(data):
 
 
 # Exact additive v098 consumer bridge; immutable v097 receipt pins are separate.
-CONSUMER_COMPAT_SHA = "e77e0d2546896688f202292e483f24411c5e42b71cae3d37e5f3456d22c075f8"
+CONSUMER_COMPAT_SHA = "2d8702fd473e3d63a2274c0e59f9b8436ffa4ca13d4be8a562d0c26d84dad2bb"
 def consumer_compatibility(root):
     path=safe_rel(Path(root),"tools/art_consumer_compatibility.py",label="exact current consumer helper",allowed_roots={"tools"})
     if path.is_symlink() or sha(path.read_bytes())!=CONSUMER_COMPAT_SHA: fail("exact reviewed consumer compatibility helper required")

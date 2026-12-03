@@ -24,8 +24,13 @@ HISTORICAL97_FIXTURES = {
     'game/scripts/campaign.gd': 'tests/fixtures/consumer97-source-view/scripts/campaign.gd',
     'game/scripts/descent_chart.gd': 'tests/fixtures/consumer97-source-view/scripts/descent_chart.gd',
     'game/scripts/hud.gd': 'tests/fixtures/consumer97-source-view/scripts/hud.gd',
-    'game/scripts/level.gd': 'source/art/consumer-qualification-v0098/provenance/historical97/scripts/level.gd',
-    'game/scripts/main.gd': 'source/art/consumer-qualification-v0098/provenance/historical97/scripts/main.gd',
+    'game/scripts/level.gd': 'source/art/consumer-qualification-v0099/provenance/historical97/scripts/level.gd',
+    'game/scripts/main.gd': 'source/art/consumer-qualification-v0099/provenance/historical97/scripts/main.gd',
+    'game/scripts/earned_supply_runtime.gd': 'tests/fixtures/consumer97-source-view/scripts/earned_supply_runtime.gd',
+    'game/scripts/healing_machinery.gd': 'tests/fixtures/consumer97-source-view/scripts/healing_machinery.gd',
+    'game/scripts/preferences.gd': 'tests/fixtures/consumer97-source-view/scripts/preferences.gd',
+    'game/scripts/sprite_hit_query.gd': 'tests/fixtures/consumer97-source-view/scripts/sprite_hit_query.gd',
+    'game/scripts/wall_architecture.gd': 'tests/fixtures/consumer97-source-view/scripts/wall_architecture.gd',
 }
 
 
@@ -115,16 +120,16 @@ class _Historical97Project:
 class CurrentConsumers(unittest.TestCase):
     def test_actual_exact_generation_and_honest_scope(self):
         v = c.qualify(ROOT)
-        self.assertEqual(v['schema'], 'null-choir-exact-current-art-consumers-v0098-v1')
+        self.assertEqual(v['schema'], 'null-choir-exact-current-art-consumers-v0099-v1')
         self.assertEqual(v['status'], 'CAPTURED_PENDING_INDEPENDENT_REVIEW')
-        self.assertTrue(c.qualified98_generation98(v))
-        self.assertEqual(v['native_observation']['build_iteration'], 98)
+        self.assertTrue(c.qualified99_generation99(v))
+        self.assertEqual(v['native_observation']['build_iteration'], 99)
         self.assertEqual(v['native_observation']['resolution'], [640, 360])
         runs = v['native_observation']['runs']
-        self.assertEqual([row['id'] for row in runs], list(c.REQUIRED98_PRODUCERS))
+        self.assertEqual([row['id'] for row in runs], list(c.REQUIRED99_PRODUCERS))
         self.assertEqual([len(row['frames']) for row in runs], [214, 112])
         self.assertEqual(sum(len(row['frames']) for row in runs), 326)
-        self.assertEqual(v['scope'], c.SCOPE98_RECEIPT)
+        self.assertEqual(v['scope'], c.SCOPE99_RECEIPT)
         self.assertIs(v['scope']['intake_machinery_feature_acceptance'], False)
         self.assertIs(v['scope']['p02_p03_feature_acceptance'], False)
         self.assertIs(v['scope']['human_input_or_listening'], False)
@@ -143,9 +148,9 @@ class CurrentConsumers(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'drift'): c.qualify(ROOT)
 
     def test_missing_or_rehashed_current_receipt_refuses(self):
-        c.qualify(ROOT)  # The negative cases must start from the accepted current98 baseline.
+        c.qualify(ROOT)  # The negative cases must start from the accepted current99 baseline.
         read = c.read_resident
-        doc = json.loads(read(ROOT, c.RECEIPT98))
+        doc = json.loads(read(ROOT, c.RECEIPT99))
         for change in ['missing', 'source', 'frame', 'scope']:
             value = copy.deepcopy(doc)
             if change == 'source': value['source_contract']['sha256'] = '0' * 64
@@ -153,7 +158,7 @@ class CurrentConsumers(unittest.TestCase):
             elif change == 'scope': value['scope']['p02_p03_feature_acceptance'] = True
             data = json.dumps(value).encode()
             def altered(root, relative):
-                if relative != c.RECEIPT98: return read(root, relative)
+                if relative != c.RECEIPT99: return read(root, relative)
                 if change == 'missing': raise FileNotFoundError('missing current receipt')
                 return data
             with self.subTest(change=change), patch.object(c, 'read_resident', side_effect=altered):
@@ -161,18 +166,18 @@ class CurrentConsumers(unittest.TestCase):
 
     def test_historical_sources_are_explicit_snapshots_not_current_hash_swaps(self):
         v = c.qualify(ROOT)
-        self.assertEqual(v['schema'], 'null-choir-exact-current-art-consumers-v0098-v1')
+        self.assertEqual(v['schema'], 'null-choir-exact-current-art-consumers-v0099-v1')
         histories = v['historical_consumer_sources']
-        self.assertEqual(set(histories), set(c.REQUIRED98_CONSUMER_SOURCES))
+        self.assertEqual(set(histories), set(c.REQUIRED99_CONSUMER_SOURCES))
         for relative, bindings in histories.items():
             self.assertTrue(bindings)
             for binding in bindings:
                 row = binding['snapshot']
                 raw = c.record(ROOT, row)
                 self.assertEqual(hashlib.sha256(raw).hexdigest(), row['sha256'])
-                self.assertEqual(c.qualified98_historical_source(v, relative, row['sha256']), row)
-        with self.assertRaises(ValueError): c.qualified98_historical_source(v, 'game/scripts/foreign.gd', '0' * 64)
-        with self.assertRaises(ValueError): c.qualified98_historical_source(v, 'game/scripts/main.gd', '0' * 64)
+                self.assertEqual(c.qualified99_historical_source(v, relative, row['sha256']), row)
+        with self.assertRaises(ValueError): c.qualified99_historical_source(v, 'game/scripts/foreign.gd', '0' * 64)
+        with self.assertRaises(ValueError): c.qualified99_historical_source(v, 'game/scripts/main.gd', '0' * 64)
 
     def test_historical94_source_rows_remain_explicit_and_byte_bound(self):
         v = c.pinned_receipt(ROOT, c.RECEIPT, c.RECEIPT_SHA)
@@ -205,7 +210,7 @@ class CurrentConsumers(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'symlink'): c.read_resident(ROOT, c.RECEIPT)
             read.assert_not_called()
 
-    def test_current98_parent97_is_immutable_and_changed_parent_refuses(self):
+    def test_current99_parent97_is_immutable_and_changed_parent_refuses(self):
         c.qualify(ROOT)  # Do not let an earlier unpin make the parent negative vacuous.
         raw = c.read_resident(ROOT, c.RECEIPT97)
         self.assertEqual(c.sha(raw), c.RECEIPT97_SHA)
@@ -223,7 +228,9 @@ class CurrentConsumers(unittest.TestCase):
 
     def test_public_receipt_has_no_private_paths_or_quality_numbers(self):
         text = ''.join((ROOT / path).read_text().lower()
-                       for path in (c.RECEIPT, c.RECEIPT95, c.SOURCE98, c.RECEIPT98))
+                       for path in (c.RECEIPT, c.RECEIPT95, c.SOURCE99, c.RECEIPT99))
+        # Public music authoring script name is not a private review score.
+        text = text.replace('"tools/build_red_door_score.py"', '')
         for token in ['/users/', '/private/', '/tmp/', '/home/', 'argv', 'home=', 'rating', 'rubric', 'score']:
             self.assertNotIn(token, text)
 
@@ -255,7 +262,7 @@ class ArtCIDependencyContract(unittest.TestCase):
             self.assertIn(flag,workflow)
         self.assertIn("assert PIL.__version__ == '12.2.0'",workflow)
         self.assertIn('      - .github/requirements-art-ci.txt',workflow)
-        self.assertEqual((ROOT/'tools/art_consumer_compatibility.py').read_text().count('from PIL import Image'),5)
+        self.assertEqual((ROOT/'tools/art_consumer_compatibility.py').read_text().count('from PIL import Image'),6)
         self.assertEqual((ROOT/'source/art/consumer-qualification-v0096/provenance/later22_producer.py').read_text().count('from PIL import Image'),1)
         self.assertIn("python: ['3.12', '3.14']",workflow)
         self.assertIn('    timeout-minutes: 12',workflow)
@@ -279,6 +286,7 @@ class ArtCIDependencyContract(unittest.TestCase):
             'python -B tests/test_terrain_legacy_fixture_contract.py',
             'python -B tests/test_art_consumer_compatibility.py',
             'python -B tests/test_art_consumer_compatibility_v0098.py',
+            'python -B tests/test_art_consumer_compatibility_v0099.py',
             'python -B tests/test_actor_raw_metadata_privacy.py', 'python -B tests/test_worker_regions.py',
             'python -B tests/test_weapon_raster_ledger.py', 'python -B tests/test_rivet_forward_art_ledger.py',
             'python -B tests/test_threshold_art_ledger.py', 'python -B tests/test_title_theme.py'])

@@ -462,7 +462,7 @@ class QualifiedCurrentThresholdSourceTests(unittest.TestCase):
         root=Path(folder)
         for relative in (validator.MAIN_SOURCE,'game/scripts/level.gd'):
             current_row=self.value['current_sources'][relative]
-            snapshot=(self.repository/'source/art/consumer-qualification-v0098/provenance/historical97'
+            snapshot=(self.repository/'source/art/consumer-qualification-v0099/provenance/historical97'
                       /relative.removeprefix('game/'))
             data=snapshot.read_bytes()
             self.assertEqual(len(data),current_row['bytes'])
@@ -536,6 +536,34 @@ class QualifiedCurrentThresholdSourceTests(unittest.TestCase):
                 'qualified97_generation97':lambda _value:False,
                 'qualified98_generation98':lambda candidate:candidate is value,
                 'qualified98_historical_source':lambda candidate,path,sha:
+                    historical if candidate is value and path==relative and sha==historical['sha256']
+                    else (_ for _ in ()).throw(ValueError('wrong history'))}
+        with patch.object(validator,'_current_consumer_compatibility',return_value=compat):
+            recovered=validator._qualified96_threshold_source(self.repository,relative,current,historical['sha256'])
+            self.assertEqual(digest(recovered),historical['sha256'])
+            with self.assertRaises(ValueError):
+                validator._qualified96_threshold_source(self.repository,relative,current,'0'*64)
+
+    def test_current99_threshold_bridge_requires_exact_declared_history(self):
+        relative=validator.MAIN_SOURCE
+        current=(self.repository/relative).read_bytes()
+        current_row={'path':relative,'bytes':len(current),'sha256':digest(current)}
+        historical=self.parent['historical_sources'][relative]
+        value={'schema':'null-choir-exact-current-art-consumers-v0099-v1',
+               'status':'CAPTURED_PENDING_INDEPENDENT_REVIEW',
+               'source_contract':{'sha256':'a'*64},'scope':self.consumer['SCOPE99_RECEIPT'],
+               'current_sources':{relative:current_row},
+               'historical_consumer_sources':{relative:[{'origin':'v097_historical96','snapshot':historical}]}}
+        def c_record(root,row):
+            data=(root/row['path']).read_bytes()
+            if len(data)!=row['bytes'] or digest(data)!=row['sha256']:
+                raise ValueError('resident/receipt source mismatch')
+            return data
+        compat={'qualify':lambda root:value,'record':c_record,
+                'qualified96_generation96':lambda _value:False,
+                'qualified97_generation97':lambda _value:False,
+                'qualified99_generation99':lambda candidate:candidate is value,
+                'qualified99_historical_source':lambda candidate,path,sha:
                     historical if candidate is value and path==relative and sha==historical['sha256']
                     else (_ for _ in ()).throw(ValueError('wrong history'))}
         with patch.object(validator,'_current_consumer_compatibility',return_value=compat):

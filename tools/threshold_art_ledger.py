@@ -274,7 +274,7 @@ def _check_glb(data: bytes, *, label: str) -> dict:
 
 CURRENT_MAIN_SHA = "c4519db809f974a2e11810742e72cdf926f4a1d515629565a6b73819aa0adcd1"
 CURRENT_LEVEL_SHA = "93e6b9456e9348c1ba35b01d45b2338d71bbfd2aed0ac9f9d4607aca2437e871"
-CURRENT_CONSUMER_HELPER_SHA = "e77e0d2546896688f202292e483f24411c5e42b71cae3d37e5f3456d22c075f8"
+CURRENT_CONSUMER_HELPER_SHA = "2d8702fd473e3d63a2274c0e59f9b8436ffa4ca13d4be8a562d0c26d84dad2bb"
 def _current_consumer_compatibility(root):
     import runpy
     path = safe_rel(root, "tools/art_consumer_compatibility.py", label="current consumer helper", roots={"tools"})
@@ -283,6 +283,7 @@ def _current_consumer_compatibility(root):
     return runpy.run_path(str(path))
 
 MAIN_SOURCE = "game/scripts/main.gd"
+LEGACY_THRESHOLD_LEVEL_SHA = "a901c991a9d85df2ffa25969db0bb9d48f7bfed25616104b4375299a230d9b3e"
 HISTORICAL_MAIN_SHA = "ee987812f4ac985ed9c3ecc6f980d3fb0876507895e1e8b6156cf20c6372f531"
 SELFTEST_MAIN_SHA = "cf4624fa56bb0ecd634e63c0c2ca15b98f4298b4f05365e3a55cdc85d6d52bb0"
 MAIN_COMPATIBILITY_SCOPE = "historical-gate-evidence-reuse-only-not-current-native-qualification"
@@ -297,9 +298,11 @@ def _qualified96_generation(root):
         (value.get('schema') == 'null-choir-exact-current-art-consumers-v0097-v1'
          and compat['qualified97_generation97'](value)) or
         (value.get('schema') == 'null-choir-exact-current-art-consumers-v0098-v1'
-         and compat['qualified98_generation98'](value))))
+         and compat['qualified98_generation98'](value)) or
+        (value.get('schema') == 'null-choir-exact-current-art-consumers-v0099-v1'
+         and compat['qualified99_generation99'](value))))
     if not qualified:
-        fail("Full exact actual96/97/98 qualification required before historical threshold reuse")
+        fail("Full exact actual96/97/98/99 qualification required before historical threshold reuse")
     return compat, value
 
 
@@ -312,11 +315,24 @@ def _qualified96_threshold_source(root, relative, supplied, expected_sha):
     if (not isinstance(row, dict) or row.get('path') != relative
             or type(supplied) is not bytes or supplied != compat['record'](root, row)):
         fail("Supplied threshold source differs from exact resident/final96/97 receipt")
-    if value.get('schema') == 'null-choir-exact-current-art-consumers-v0098-v1':
+    newer = {'null-choir-exact-current-art-consumers-v0098-v1': 'qualified98_historical_source',
+             'null-choir-exact-current-art-consumers-v0099-v1': 'qualified99_historical_source'}
+    bridge = newer.get(value.get('schema'))
+    if bridge is not None:
+        # Gate receipts predate the v096/v097 replay snapshots. Only these
+        # two exact v094 references may use the older immutable receipt chain.
+        if (value['schema'] == 'null-choir-exact-current-art-consumers-v0099-v1'
+                and callable(compat.get('historical'))
+                and (relative, expected_sha) in ((MAIN_SOURCE, SELFTEST_MAIN_SHA),
+                                                 ("game/scripts/level.gd", LEGACY_THRESHOLD_LEVEL_SHA))):
+            data = compat['historical'](root, relative, expected_sha)
+            if sha(data) != expected_sha:
+                fail("Historical threshold source hash mismatch")
+            return data
         try:
-            historical = compat['qualified98_historical_source'](value, relative, expected_sha)
+            historical = compat[bridge](value, relative, expected_sha)
         except (ValueError, KeyError) as exc:
-            fail("Only the exact retained v098 historical threshold source is supported: " + str(exc))
+            fail("Only the exact retained historical threshold source is supported: " + str(exc))
     else:
         historical = value.get('historical_sources', {}).get(relative)
         if not isinstance(historical, dict) or historical.get('sha256') != expected_sha:

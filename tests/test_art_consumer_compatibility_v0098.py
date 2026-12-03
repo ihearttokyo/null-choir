@@ -28,6 +28,17 @@ class Current98Protocol(unittest.TestCase):
         cls.parent_row = {'path': c.RECEIPT97, 'bytes': len(cls.parent_raw),
                           'sha256': c.sha(cls.parent_raw)}
 
+    def setUp(self):
+        # Exercise the frozen 98 protocol against an explicit test projection,
+        # never the newer live script directory (which correctly rejects 98).
+        projection = tempfile.TemporaryDirectory(dir=ROOT)
+        self.addCleanup(projection.cleanup)
+        self.projected98 = Path(projection.name)
+        for path in c.REQUIRED98_RUNTIME_SCRIPTS:
+            target = self.projected98 / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, target)
+
     @staticmethod
     def _row(path, data):
         return {'path': path, 'bytes': len(data), 'sha256': c.sha(data)}
@@ -125,7 +136,7 @@ class Current98Protocol(unittest.TestCase):
     def test_static_contract_partitions_changed_and_historical_inputs(self):
         contract = self._contract()
         self.assertIs(c.validate_source98_document(
-            ROOT, contract, self.parent, self.parent_contract, self.parent_row), contract)
+            self.projected98, contract, self.parent, self.parent_contract, self.parent_row), contract)
         self.assertFalse(contract['scope']['qualification'])
         self.assertFalse(contract['scope']['new_native_observation'])
         self.assertEqual(set(contract['changed_dependencies']) |
@@ -138,7 +149,12 @@ class Current98Protocol(unittest.TestCase):
             retained = [item for item in rows if item['origin'] == 'v097_current']
             self.assertEqual(len(retained), 1)
             self.assertEqual(retained[0]['origin_row'], current)
-            copied = c.record(ROOT, retained[0]['snapshot'])
+            snap = retained[0]['snapshot']
+            # Both generations name the same immutable v097 predecessor bytes
+            # in generation-specific directories. Check the bytes, not an
+            # untracked v098 working directory, in this synthetic schema test.
+            current_snap = {**snap, 'path': snap['path'].replace(c.PREFIX98, c.PREFIX99, 1)}
+            copied = c.record(ROOT, current_snap)
             self.assertEqual(len(copied), current['bytes'])
             self.assertEqual(c.sha(copied), current['sha256'])
 
@@ -163,14 +179,14 @@ class Current98Protocol(unittest.TestCase):
         for contract in cases:
             with self.subTest(changed=sorted(contract['changed_dependencies'])), self.assertRaises(ValueError):
                 c.validate_source98_document(
-                    ROOT, contract, self.parent, self.parent_contract, self.parent_row)
+                    self.projected98, contract, self.parent, self.parent_contract, self.parent_row)
         omitted = copy.deepcopy(base)
         omitted_path = 'game/data/01_intake.json'
         omitted['current_sources'].pop(omitted_path)
         omitted['changed_dependencies'].pop(omitted_path)
         with self.assertRaisesRegex(ValueError, 'Missing inherited v097 runtime dependency'):
             c.validate_source98_document(
-                ROOT, omitted, self.parent, self.parent_contract, self.parent_row)
+                self.projected98, omitted, self.parent, self.parent_contract, self.parent_row)
 
     def test_runtime_script_membership_is_exact_and_projection_bound(self):
         contract = self._contract()
@@ -208,7 +224,7 @@ class Current98Protocol(unittest.TestCase):
         missing['changed_dependencies'].pop(helper)
         with self.assertRaisesRegex(ValueError, 'support sources'):
             c.validate_source98_document(
-                ROOT, missing, self.parent, self.parent_contract, self.parent_row)
+                self.projected98, missing, self.parent, self.parent_contract, self.parent_row)
         row = copy.deepcopy(contract['current_sources'][helper])
         row['sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'drift'):
@@ -225,7 +241,7 @@ class Current98Protocol(unittest.TestCase):
                 contract['scope']['qualification'] = True
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
                 c.validate_source98_document(
-                    ROOT, contract, self.parent, self.parent_contract, self.parent_row)
+                    self.projected98, contract, self.parent, self.parent_contract, self.parent_row)
 
     def test_static_contract_rejects_duplicate_scope_inventory(self):
         contract = self._contract()
@@ -233,7 +249,7 @@ class Current98Protocol(unittest.TestCase):
             contract['required_native_scopes']['visibility'][0])
         with self.assertRaisesRegex(ValueError, 'Unique ordered'):
             c.validate_source98_document(
-                ROOT, contract, self.parent, self.parent_contract, self.parent_row)
+                self.projected98, contract, self.parent, self.parent_contract, self.parent_row)
 
     def _receipt_fixture(self, root):
         contract = self._contract()
