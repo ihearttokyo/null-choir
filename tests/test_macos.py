@@ -74,6 +74,7 @@ def main():
         assert 'Processional' in output, 'Packaged third-level/caster/scattergun acceptance missing (intended RED)'
         require_recorded_audio_receipts(output)
         assert 'PASS packaged late weapon pickups/fire/ammo: sawtooth_repeater,marrow_launcher,choir_disruptor; actor/boss imports: brute,guardian,summoner,nursery_warden,choir_avatar' in output, 'Actual packed late weapon/actor/boss acceptance missing'
+        assert 'PASS packaged Red Door editable-derived geometry, isolated story start and decoded original score' in output, 'Packaged prologue render/score resources missing'
         assert 'PASS packaged native Metal shader caches' in output, 'Actual packed native Metal cache acceptance missing'
         assert 'PASS packaged isolated userdata' in output, 'Validation must not use real campaign/preferences userdata'
         assert not any(message in output.lower() for message in ['error:', 'leaked', 'resources still in use', 'orphan']), output

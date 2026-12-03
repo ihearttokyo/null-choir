@@ -5,6 +5,7 @@ const SealGuardians = preload("res://scripts/seal_guardians.gd")
 const EarnedRuntime = preload("res://scripts/earned_supply_runtime.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const IntakeMachineryState = preload("res://scripts/intake_machinery.gd")
+const RedDoor = preload("res://scripts/red_door.gd")
 const Narrative = preload("res://scripts/narrative.gd")
 const Level = preload("res://scripts/level.gd")
 const Player = preload("res://scripts/player.gd")
@@ -20,6 +21,8 @@ var state = Campaign.new()
 var earned_runtime = EarnedRuntime.new()
 var earned_recovery_only: bool = false
 var playing: bool = false
+var red_door: Node3D
+var _red_door_mode: int = 0
 var loaded_positions: bool = false
 var placement_pending: bool = false
 var preferences = Preferences.new()
@@ -269,7 +272,56 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: quit_game()
-	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and (playing or placement_pending): pause_game()
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if is_instance_valid(red_door) and red_door.active: _pause_red_door()
+		elif playing or placement_pending: pause_game()
+
+func _start_red_door(mode: int) -> void:
+	if is_instance_valid(red_door) or is_instance_valid(level): return
+	_red_door_mode = mode
+	menu_scroll.hide()
+	hud.hide()
+	canvas.get_node("BuildVersion").hide()
+	message_time = 0
+	music.stop()
+	effects.stop()
+	red_door = RedDoor.new()
+	add_child(red_door)
+	red_door.configure(settings,preferences.opening_binding_text("interact"))
+	red_door.finished.connect(_finish_red_door.bind(red_door),CONNECT_DEFERRED)
+	red_door.pause_requested.connect(_pause_red_door)
+	get_tree().paused = false
+	_capture_game_mouse()
+
+func _clear_red_door() -> void:
+	if not is_instance_valid(red_door): return
+	red_door.set_active(false)
+	remove_child(red_door)
+	red_door.queue_free()
+	red_door = null
+	if is_instance_valid(hud): hud.show()
+	if is_instance_valid(canvas): canvas.get_node("BuildVersion").show()
+
+func _finish_red_door(opening: Node3D) -> void:
+	if not is_instance_valid(opening) or red_door != opening: return
+	_clear_red_door()
+	start_campaign(_red_door_mode)
+	if playing and _scene_level_index == 0:
+		notify("MARA / RADIO\nI got my leg loose. Open the Intake gate so I can get to the service lift.",10)
+
+func _pause_red_door() -> void:
+	if not is_instance_valid(red_door) or not red_door.active: return
+	red_door.set_active(false)
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_show_menu("RED DOOR / PAUSED",[["Resume",_resume_red_door],["Return to title",show_title]])
+
+func _resume_red_door() -> void:
+	if not is_instance_valid(red_door): return
+	menu_scroll.hide()
+	red_door.set_active(true)
+	get_tree().paused = false
+	_capture_game_mouse()
 
 func start_campaign(mode: int) -> void:
 	loaded_positions = false
@@ -338,6 +390,8 @@ func start_level() -> void:
 	hit_flash = 0
 	message = ("ELLIS MARR / RECOVERY TECHNICIAN\n" if state.level_index == 0 else "")+level.layout.data.mission
 	message_time = 7
+	if fresh_entry and state.level_index == 1:
+		notify("MARA / RADIO\nI made it to the lift. Someone on the radio just used your voice to order the Foundry to unseal its machine.",12)
 	if state.health <= 0:
 		show_recovery()
 		return
@@ -486,7 +540,6 @@ func _process(delta: float) -> void:
 	if playing and player != null:
 		_update_encounters()
 		if music != null: music.set_pressure(_combat_pressure())
-	hud.queue_redraw()
 
 func _update_encounters() -> void:
 	var cell = Vector2(player.position.x,player.position.z)/float(level.layout.data.cell_size)
@@ -868,6 +921,7 @@ func save_and_title() -> void:
 	show_title()
 
 func show_title() -> void:
+	_clear_red_door()
 	if is_instance_valid(player): player.cancel_actions()
 	if hud != null: hud.survey.hide()
 	playing = false
@@ -1022,7 +1076,7 @@ func _record_body(text: String) -> void:
 	menu.add_child(body)
 
 func show_difficulty() -> void:
-	_show_menu("RECOVERY PROTOCOL",[["Merciful",func(): start_campaign(0)],["Relentless",func(): start_campaign(1)],["Terminal",func(): start_campaign(2)],["Back",show_title]])
+	_show_menu("RECOVERY PROTOCOL",[["Merciful",func(): _start_red_door(0)],["Relentless",func(): _start_red_door(1)],["Terminal",func(): _start_red_door(2)],["Back",show_title]])
 	_show_chapter_intro(0)
 
 func _show_descent_intermission() -> void:
@@ -1053,7 +1107,10 @@ func _show_descent_intermission() -> void:
 		illustration_toggle.add_theme_font_size_override("font_size", 12)
 		illustration_toggle.pressed.connect(_toggle_restored_illustration.bind(illustration_toggle, cleared_index))
 		menu.add_child(illustration_toggle)
-	_record_body("Depth %02d restored.\nFollow the gold route.\nYOU ARE HERE marks your next descent.\n\nWorld illustration, not a floor plan." % state.level_index)
+	var dispatch := "Depth %02d restored.\nFollow the gold route.\nYOU ARE HERE marks your next descent.\n\nWorld illustration, not a floor plan." % state.level_index
+	if state.level_index == 1:
+		dispatch = "MARA / EMERGENCY CHANNEL\nI worked my leg loose. Once you opened the gate, I made it to the service lift. I’m in the lift now.\n\nSomeone on the radio used your voice to order the Foundry crew to unseal its machine. The call came from below us. Get to the Foundry before they open it."
+	_record_body(dispatch)
 	menu.get_child(menu.get_child_count()-1).custom_minimum_size.y = 96
 
 func _toggle_restored_illustration(button: Button, cleared_index: int) -> void:
@@ -1088,7 +1145,9 @@ func _show_chapter_intro(index: int) -> void:
 	if not new_campaign_choice and not earned_transition: return
 	if menu.get_meta("chapter_intro",-1) == index: return
 	menu.set_meta("chapter_intro",index)
-	_record_body("%02d / 08 — %s\nFind both seals, then the exit. Explore for optional records.\nChapter illustration, not a floor plan." % [index+1,preload("res://scripts/descent_map.gd").LEVEL_NAMES[index]])
+	var briefing := "Find both seals, then the exit. Explore for optional records."
+	if new_campaign_choice: briefing = "Choose a difficulty. Your shift begins at the service lift."
+	_record_body("%02d / 08 — %s\n%s\nChapter illustration, not a floor plan." % [index+1,preload("res://scripts/descent_map.gd").LEVEL_NAMES[index],briefing])
 	menu.get_child(menu.get_child_count()-1).custom_minimum_size.y = 96
 	hud.queue_redraw()
 
@@ -1791,6 +1850,20 @@ func _export_title_audio_checks() -> Dictionary:
 	checks["title_decoded_pcm"] = await ExportAudio.decoded_pcm(get_tree(), music.player)
 	return checks
 
+func _export_red_door_checks() -> Dictionary:
+	var before: Dictionary = state.to_dict()
+	_start_red_door(1)
+	var result := {"red_door_asset":false,"red_door_playback":false,"red_door_decoded_pcm":false,"red_door_neutral":false}
+	if is_instance_valid(red_door):
+		var art: Node3D = red_door.bay_art
+		var track: AudioStreamPlayer = red_door.score
+		result.red_door_asset = is_instance_valid(art) and art.scene_file_path == RedDoor.BAY_ART_PATH and not art.find_children("*","MeshInstance3D",true,false).is_empty()
+		result.red_door_playback = is_instance_valid(track) and track.bus == &"Music" and track.stream is AudioStreamOggVorbis and track.stream.loop and track.playing and track.has_stream_playback()
+		if result.red_door_playback: result.red_door_decoded_pcm = await ExportAudio.decoded_pcm(get_tree(),track)
+	show_title()
+	result.red_door_neutral = not is_instance_valid(red_door) and level == null and state.to_dict() == before and not FileAccess.file_exists(progress_path)
+	return result
+
 func _verify_export() -> void:
 	var validation_home = OS.get_environment("HOME")
 	if validation_home.get_file() != "validation-home" or not OS.get_user_data_dir().begins_with(validation_home+"/"):
@@ -1807,6 +1880,7 @@ func _verify_export() -> void:
 		"notices": FileAccess.get_file_as_string("res://licenses/Godot-Third-Party.txt").contains(Engine.get_license_text()),
 		"midi_sources": ExportAudio.retained_sources_present()}
 	checks.merge(await _export_title_audio_checks())
+	checks.merge(await _export_red_door_checks())
 	start_campaign(1)
 	checks["start"] = playing and enemies.size() == 23 and music.player.stream is AudioStreamMP3
 	checks["campaign_recordings"] = music.level_tracks.size() == 8
@@ -1945,6 +2019,7 @@ func _verify_export() -> void:
 	if export_failed:
 		get_tree().quit(1)
 		return
+	print("PASS packaged Red Door editable-derived geometry, isolated story start and decoded original score")
 	print("PASS packaged title Ogg resource/transport/decoded PCM; audible-loop approval pending")
 	print("PASS packaged title, start, fire, pause, checkpoint restoration, Foundry and Processional scene/art/recorded PCM, scattergun/caster flight, retained MIDI sources and notices")
 	print("PASS packaged full8 scenes/art/recorded PCM: intake,foundry,processional,reliquary,nursery,ossuary,inversion,heart")

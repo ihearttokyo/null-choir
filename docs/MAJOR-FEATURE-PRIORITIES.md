@@ -1,6 +1,6 @@
 # NULL CHOIR — Major Feature Priorities
 
-Updated: 5 November 2026 (JST)
+Updated: 3 December 2026 (JST)
 
 This is the working checklist for the native Goal. Read it first, execute the highest-priority unfinished major block, and update its status and evidence as work progresses. Preserve accepted work; do not restart completed features or replace implementation with repeated planning.
 
@@ -19,10 +19,16 @@ Deliver NULL CHOIR's remaining major upgrades through coherent v0.xxx releases: 
 
 ## At a glance
 
+- **v0.099 work (3 December; not released):** replace the plain Red Door blockout with editable Blender set dressing, an original local score, and a clearer first-minute premise. The opening has passed scoped independent review in ordinary and reduced effects; [at least 30 fps 1% low](FRAME-TIME-STANDARD.md), broader performance/resource quality and package verification remain open before merge/publication. Preserve v0.097 and retained v0.098 evidence; final cleanup and the authorized Angus/Chafik handoffs are gated on verified delivery.
+
+- **Performance, local:** checked 77 world models across all eight chapters, retained exact faster sprite-atlas sampling and indexed the walls without changing collision. On 3 December, exact wall/endpoint pruning cut CPU time for matched Intake hit queries and shared-material validation cut close-reservoir CPU work. Actual moving entry captures cover all eight chapters in both effects settings; this does not establish full routes or combat balance. The [frame-time standard](FRAME-TIME-STANDARD.md) separates these gains from the historical 80% whole-frame research target.
+
+- **Red Door opening (2 December, local candidate):** [playable New Campaign prologue](RED-DOOR.md) establishes a rescue before Intake, with a decoy door, contextual controls and a threat on the return. Mara’s rescue now pays off at the Intake intermission, and her warning about a forged work order gives the player a reason to go to the Foundry. It layers ahead of the existing candidate without altering the accepted Intake maps or saved campaigns. Native test/capture evidence is separate from human comprehension, feature acceptance and packaged delivery. The broader native Goal remains paused; no existing release gate is checked off by this change.
+
 - **Available now:** v0.097. Accepted automatic fast movement (no slow-walk modifier), clearer threats and stronger pursuit remain frozen.
 - **Passing bounded work:** Intake's physical bell/heart reveals, persistent machinery state, save migration/Continue and reduced-motion behavior; actual moving route evidence; source-grounded wheel-room/siphon-turn lighting correction. Preserve these passing scopes—do not reopen them for polish.
 - **Artwork now frozen:** V16 passes independent whole-preview/native-detail craft review after continuous tissue, distinct bone/metal finishes and a localized heart key. The final native8192×4608 PNG/EXR passes full decode, native-detail and seam review; the compact illustration passes actual in-game UI review. Package/source/delivery gates remain open. Earlier technically valid but rejected art remains retained as development evidence.
-- **Next gates:** full PNG/EXR validation, compact artwork in the actual UI, strict current-source qualification, signed/notarized packaged checks, matching README and existing Site, then coherent delivery. Candidate v0.098 is allocated and display metadata synchronized; no new publication yet. v0.097 remains the public rollback. This is not overall P02/P03 acceptance.
+- **Next gates:** fresh strict current-source qualification after the export-verifier-only repair, signed/notarized packaged checks, matching README and existing Site, then coherent delivery. Full PNG/EXR decode/seam review and actual compact in-game UI review already pass; do not repeat them for polish. Candidate v0.098 is allocated and display metadata synchronized; no new publication yet. v0.097 remains the public rollback. This is not overall P02/P03 acceptance. The first signed candidate exposed an obsolete verifier assumption about the heart frame filename, not an ordinary-play failure; its strict logical-identity repair retains negative controls. Fresh package and source-bound capture must pass before delivery.
 
 ## Where work lives
 
@@ -205,6 +211,7 @@ Seven aesthetic directions: Christian, Buddhist, Shinto, Islamic, Hindu, Jewish 
 
 - [x] Local non-ray-traced practical illumination and dark negative space are delivered foundations.
 - [ ] Keep threats, navigation, machinery, loot, healing and attack tells readable without blanket ambient fill. Qualify P01's ordinary-actor fix and overlapping lights at actual640×360.
+- [ ] Meet the [v0.099 performance standard](FRAME-TIME-STANDARD.md): independently ≥9.5/10 unrounded and ≥30 fps 1% low across the shipping workload, without material regressions. Retain the earlier 80% comparison as research.
 - [ ] Measure relevant frame cadence, memory and load behavior on native hardware after affected changes. Do not infer sustained FPS from headless, fixed-clock, static or screenshot checks.
 - [ ] Keep human physical-input feel, listening and first-play pacing explicitly separate from automated evidence. Seek/record human evidence where needed without blocking unrelated qualified increments.
 - [ ] Preserve fresh memory/disk admission, serialized heavy native/render/build jobs and unrelated app/window states. Blender runs background CLI only. No paid/account/runner fallback or resumed unrelated retrieval holds.

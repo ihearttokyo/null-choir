@@ -1,0 +1,358 @@
+{
+  "asset_id": "red_door_bay_v8",
+  "reference_path": "../work/red-door-v0099-20261202/reference/service-bay-v1.png",
+  "reference_sha256": "b7fc7121ac94af108030134c3465527f8ad89340c18206fe31dc8657f64b6575",
+  "reference_role": "visual design reference only; no projected image or copied full-scene geometry",
+  "inspected_pixel_references": [
+    {
+      "path": "../work/red-door-v0099-20261202/render13-v7-engine-mix/01-elliss-lift.png",
+      "sha256": "68bc739119e3b07e139369cebee4d1e35d7324c80ee19fe64223bf2916437a99"
+    },
+    {
+      "path": "../work/red-door-v0099-20261202/render13-v7-engine-mix/03-breaker-facing.png",
+      "sha256": "2ee420479cabc8009b4ccd602c304458f9863fd2e161e500226d190acd15f3c9"
+    }
+  ],
+  "builder": "tools/build_red_door_service_bay_v8.py",
+  "editable_source": "source/art/red-door/red_door_service_bay_v8.blend",
+  "runtime_asset": "game/assets/art/world/red_door_bay_v8.glb",
+  "coordinate_contract": "Godot room meters: x right, y up, z forward; room x +/-8, floor y=0, ceiling y=3.85, z +/-10",
+  "zone_batches": [
+    "RD_Structure_And_Pump_Runs",
+    "RD_Fixed_Shutter_Hoist",
+    "RD_Radio_Service_Station",
+    "RD_Stair_Guards_And_Breaker_Backboard",
+    "RD_Lower_Hatch_Surround",
+    "RadioFace",
+    "BreakerFace"
+  ],
+  "triangle_count_blender": 11624,
+  "triangle_count_glb": 11624,
+  "incremental_triangles_over_v6": 2392,
+  "surface_count_blender": 31,
+  "surface_count_glb": 31,
+  "incremental_surfaces_over_v6": 6,
+  "material_count": 9,
+  "embedded_surface_images": [
+    {
+      "name": "WornSteel",
+      "size_px": [
+        128,
+        128
+      ],
+      "packed": true
+    },
+    {
+      "name": "ColdEnamel",
+      "size_px": [
+        128,
+        128
+      ],
+      "packed": true
+    },
+    {
+      "name": "MachineGreen",
+      "size_px": [
+        128,
+        128
+      ],
+      "packed": true
+    }
+  ],
+  "embedded_surface_png_medians_srgb": [
+    {
+      "material": "WornSteel",
+      "median_rgb_srgb": [
+        86.0,
+        84.0,
+        78.0
+      ],
+      "palette_rgb_srgb": [
+        86,
+        84,
+        78
+      ]
+    },
+    {
+      "material": "ColdEnamel",
+      "median_rgb_srgb": [
+        78.0,
+        133.0,
+        140.0
+      ],
+      "palette_rgb_srgb": [
+        78,
+        133,
+        140
+      ]
+    },
+    {
+      "material": "MachineGreen",
+      "median_rgb_srgb": [
+        70.0,
+        107.0,
+        82.0
+      ],
+      "palette_rgb_srgb": [
+        70,
+        107,
+        82
+      ]
+    }
+  ],
+  "declared_clearance_reserves": [
+    {
+      "name": "radio target body",
+      "aabb_m": [
+        -0.275,
+        0.97,
+        4.905,
+        0.275,
+        1.51,
+        5.195
+      ]
+    },
+    {
+      "name": "radio active face/approach",
+      "aabb_m": [
+        -0.29,
+        0.96,
+        5.195,
+        0.29,
+        1.56,
+        5.5
+      ]
+    },
+    {
+      "name": "spawn-to-shutter landmark lane",
+      "aabb_m": [
+        -1.15,
+        1.35,
+        4.68,
+        -0.9,
+        2.2,
+        5.2
+      ]
+    },
+    {
+      "name": "arrival portal opening",
+      "aabb_m": [
+        -2.74,
+        0.0,
+        5.76,
+        2.74,
+        3.36,
+        5.92
+      ]
+    },
+    {
+      "name": "shutter leaf/opening",
+      "aabb_m": [
+        -3.52,
+        0.0,
+        -8.18,
+        -0.48,
+        2.91,
+        -7.96
+      ]
+    },
+    {
+      "name": "breaker use faces",
+      "aabb_m": [
+        3.87,
+        1.58,
+        -7.76,
+        5.34,
+        2.28,
+        -7.62
+      ]
+    },
+    {
+      "name": "stair walk strip",
+      "aabb_m": [
+        4.25,
+        0.0,
+        -6.85,
+        5.95,
+        1.7,
+        -1.3
+      ]
+    },
+    {
+      "name": "breaker sign face",
+      "aabb_m": [
+        3.5,
+        2.18,
+        -7.8,
+        5.2,
+        2.68,
+        -7.3
+      ]
+    },
+    {
+      "name": "service-lift portal opening",
+      "aabb_m": [
+        3.82,
+        0.0,
+        -6.9,
+        6.35,
+        3.48,
+        -6.05
+      ]
+    },
+    {
+      "name": "lower hatch face",
+      "aabb_m": [
+        -5.86,
+        0.0,
+        8.52,
+        -3.54,
+        3.0,
+        9.5
+      ]
+    }
+  ],
+  "geometry_budget_reserve": {
+    "triangle_cap": 12000,
+    "triangle_reserve": 376,
+    "surface_cap": 31,
+    "surface_reserve": 0,
+    "incremental_triangle_cap": 3000,
+    "incremental_surface_cap": 6
+  },
+  "v6_base": {
+    "editable_source": "source/art/red-door/red_door_service_bay_v6.blend",
+    "source_sha256": "c6ba4b134276dbf3362f6bfd1f6b04263a01a230b33abdc6b8037b31b087247e",
+    "runtime_asset": "game/assets/art/world/red_door_bay_v6.glb",
+    "runtime_sha256": "1c1409d34c430b882081998fff9c3ca65a448c94e9673875c5305ae5cd999465"
+  },
+  "v7_base": {
+    "editable_source": "source/art/red-door/red_door_service_bay_v7.blend",
+    "source_sha256": "346bfabfd7a1c2e97bc60e8c7358076dbc383aef428e50e67d7963e6d3fc753a",
+    "runtime_asset": "game/assets/art/world/red_door_bay_v7.glb",
+    "runtime_sha256": "7c5f087e263538420d428dba579def23037df451838f17561249d4483d6cfbb1",
+    "triangle_count_glb": 9980,
+    "surface_count_glb": 31
+  },
+  "incremental_triangles_over_v7": 1644,
+  "incremental_surfaces_over_v7": 0,
+  "preserved_non_focal_zone_meshes": [
+    "RD_Structure_And_Pump_Runs",
+    "RD_Fixed_Shutter_Hoist",
+    "RD_Radio_Service_Station",
+    "RD_Stair_Guards_And_Breaker_Backboard",
+    "RD_Lower_Hatch_Surround"
+  ],
+  "focal_node_transforms_match_v7": true,
+  "focal_world_bounds_match_v7": true,
+  "replacement_mesh_contracts": {
+    "RadioFace": {
+      "node_name": "RadioFace",
+      "pivot_xyz_m": [
+        0.0,
+        1.24,
+        5.05
+      ],
+      "declared_world_aabb_m": [
+        -0.42,
+        0.87,
+        4.77,
+        0.42,
+        1.61,
+        5.33
+      ],
+      "allowed_clearance_reserves": [
+        "radio active face/approach",
+        "radio target body"
+      ],
+      "front_face_z_m": 5.245,
+      "actual_world_bounds_m": [
+        [
+          -0.41,
+          0.88,
+          4.775
+        ],
+        [
+          0.41,
+          1.6,
+          5.296000003814697
+        ]
+      ],
+      "actual_mesh_local_bounds_m": [
+        [
+          -0.41,
+          -0.36,
+          -0.27499999999999947
+        ],
+        [
+          0.41,
+          0.3600000000000001,
+          0.24600000381469744
+        ]
+      ]
+    },
+    "BreakerFace": {
+      "node_name": "BreakerFace",
+      "pivot_xyz_m": [
+        4.25,
+        1.92,
+        -7.67
+      ],
+      "declared_world_aabb_m": [
+        3.83,
+        1.55,
+        -7.96,
+        4.67,
+        2.29,
+        -7.38
+      ],
+      "allowed_clearance_reserves": [
+        "breaker use faces"
+      ],
+      "front_face_z_m": -7.43,
+      "actual_world_bounds_m": [
+        [
+          3.84,
+          1.67,
+          -7.94
+        ],
+        [
+          4.66,
+          2.17,
+          -7.386000156402588
+        ]
+      ],
+      "actual_mesh_local_bounds_m": [
+        [
+          -0.41000000000000014,
+          -0.25,
+          -0.27000000000000046
+        ],
+        [
+          0.41000000000000014,
+          0.25,
+          0.28399984359741204
+        ]
+      ]
+    }
+  },
+  "v8_changes": [
+    "preserved all V7 non-focal GLB mesh payloads/material assignments byte-for-byte and preserved both focal node names, transforms, pivots and actual world bounds",
+    "authored bold raised RX03 / INTAKE 03 identification, orange service stripes, a tactile tuner, dark inset contrast, fasteners and readable contact-wear patches within the fitted V7 faces",
+    "the BreakerFace replaces its uniform cyan face field with dark metal, orange enamel identification and worn-steel edges without adding a material surface",
+    "no room layout, lighting, GDScript, interaction bodies, collider or LOS paths changed; native integration is separate"
+  ],
+  "foreground_pump_max_x_m": -5.8,
+  "opaque_only": true,
+  "lights_cameras_collisions_animations": "none",
+  "authored_clearance": [
+    "radio face and active approach except exact RadioFace replacement AABB",
+    "shutter leaf/opening",
+    "breaker use faces except exact BreakerFace replacement AABB",
+    "stair walk strip",
+    "lower hatch face"
+  ],
+  "runtime_integration": "not yet verified; parent integration/runtime/art acceptance remains separate",
+  "source_sha256": "78e3b208d6c8e19330d02e14ee2ba655c571409ce574f6f1c178ba0bd0196e76",
+  "runtime_sha256": "e2abf1f79155c5421866d0955607961c2f1fcf0850c6453f139225794b67dc5f"
+}

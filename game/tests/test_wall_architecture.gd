@@ -16,9 +16,18 @@ func _run() -> void:
 		level._build_geometry()
 		for wall: Node in level.get_children():
 			if not str(wall.name).begins_with("WallArchitecture_"): continue
+			var indexed_corners := 0
+			var collision_corners := 0
 			for mesh: Node in wall.get_children():
 				if mesh is MeshInstance3D and mesh.material_override is BaseMaterial3D:
 					if not check(mesh.material_override.cull_mode==BaseMaterial3D.CULL_BACK,"default backface culling retained"): return
+					for surface in mesh.mesh.get_surface_count():
+						var count: int = mesh.mesh.surface_get_array_index_len(surface)
+						if not check(count > 0 and count % 3 == 0,"wall render surface has complete indexed triangles"): return
+						indexed_corners += count
+				elif mesh is CollisionShape3D and mesh.shape is ConcavePolygonShape3D:
+					collision_corners += mesh.shape.get_faces().size()
+			if not check(indexed_corners > 0 and indexed_corners == collision_corners,"indexing retains all physical wall triangles"): return
 		await physics_frame
 		await physics_frame
 		var shape := CapsuleShape3D.new()

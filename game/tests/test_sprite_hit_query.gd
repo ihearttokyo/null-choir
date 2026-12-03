@@ -92,6 +92,15 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(cast_at(.75,.25).get("collider") == wall,"Native wall before sprite wins")
+	var cold_texture := atlas({0:[opaque(3,1)]})
+	var cold := actor("cold_plane",-4,cold_texture)
+	await physics_frame
+	await physics_frame
+	check(cast_at(.75,.25,-2,[cold]).is_empty() and not cold_texture.has_meta(Query.CACHE_KEY),"Finite ray rejects the plane before reading a cold texture")
+	check(cast_at(.75,.25,-12,[cold]).get("collider") == wall and not cold_texture.has_meta(Query.CACHE_KEY),"Native wall rejects the plane before reading a cold texture")
+	check(Query.cast(space,Vector3(.75,.25,0),Vector3(.75,.25,-4),camera,[cold],[wall.get_rid()]).get("collider") == cold and cold_texture.has_meta(Query.CACHE_KEY),"Admitted exact endpoint still reads the texture and tests the same opaque texel")
+	cold.free()
+	await physics_frame
 	check(Query.cast(space,Vector3(.75,.25,0),Vector3(.75,.25,-12),null,[front,back]).get("collider") == wall,"Missing camera preserves physical wall, never visual capsule fallback")
 	wall.position.z = -5
 	await physics_frame

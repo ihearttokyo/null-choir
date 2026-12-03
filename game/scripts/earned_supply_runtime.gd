@@ -57,9 +57,6 @@ func _clear(game, from: Vector3, to: Vector3) -> bool:
 func _point(values: Array) -> Vector3:
 	return Vector3(values[0],values[1],values[2])
 
-func _station_point(game, station: Dictionary) -> Vector3:
-	return game.level.to_local(game.level.healing_machinery.station_world_point(station.id))
-
 func _station_use_target(game, station: Dictionary) -> MeshInstance3D:
 	if not is_instance_valid(game.level) or not _markers.has(station.id): return null
 	var row=game.level.healing_stations.get(station.id)
@@ -70,32 +67,46 @@ func _station_use_target(game, station: Dictionary) -> MeshInstance3D:
 func station_use_target(game, station: Dictionary) -> MeshInstance3D:
 	return _station_use_target(game,station)
 
-func nearest_station(game) -> Dictionary:
+func _find_station(game) -> Dictionary:
 	if not is_instance_valid(game.player) or not game.player._current_map() or not game.playing or game.state.health<=0: return {}
 	if not Engine.is_in_physics_frame(): return {}
 	var closest: Dictionary = {}
 	var distance: float = 2.8
+	var machinery = game.level.healing_machinery
+	var eye: Vector3 = game.player.camera.global_position
+	var forward: Vector3 = -game.player.camera.global_basis.z
 	for station in Supply.chapter(game.level.layout).get("stations",[]):
 		if not game._has_keys(station.requires): continue
-		var point: Vector3 = _station_point(game,station)
-		if not point.is_finite(): continue
-		var d: float = game.player.position.distance_to(point)
-		if d>=distance or absf(game.player.position.y-game.level.healing_machinery.root_point(station.id).y)>.60: continue
+		var candidate: Vector3 = machinery.candidate_world_point(station.id)
+		if not candidate.is_finite(): continue
+		var point: Vector3 = game.level.to_local(candidate)
+		# A small conservative pad leaves exact boundary decisions to the
+		# validated live anchor, including authored transform tolerance.
+		if game.player.position.distance_squared_to(point)>2.81*2.81: continue
+		if absf(game.player.position.y-machinery.root_point(station.id).y)>.60: continue
 		var target := _station_use_target(game,station)
 		if not is_instance_valid(target): continue
-		var aim: Vector3 = game.level.healing_machinery.station_world_point(station.id)
+		# use_target validated root binding, transforms, stock, material, shape,
+		# and ownership synchronously; don't validate the same station again.
+		var aim: Vector3 = machinery.bound_world_point(station.id)
 		if not aim.is_finite(): continue
-		if (-game.player.camera.global_basis.z).dot((aim-game.player.camera.global_position).normalized())<.45: continue
-		if not _clear(game,game.player.camera.global_position,aim): continue
-		closest=station;distance=d
+		point=game.level.to_local(aim)
+		var d: float = game.player.position.distance_to(point)
+		if d>=distance or forward.dot((aim-eye).normalized())<.45: continue
+		if not _clear(game,eye,aim): continue
+		closest={"station":station,"position":point};distance=d
 	return closest
+
+func nearest_station(game) -> Dictionary:
+	return _find_station(game).get("station",{})
 
 func _cache_display(game) -> void:
 	_display={}
-	var station := nearest_station(game)
-	if station.is_empty(): return
+	var match_row := _find_station(game)
+	if match_row.is_empty(): return
+	var station: Dictionary = match_row.station
 	var remaining: int = int(game.state.earned_supply.healing_remaining[station.id])
-	_display={"id":station.id,"position":_station_point(game,station),"remaining":remaining,
+	_display={"id":station.id,"position":match_row.position,"remaining":remaining,
 		"text":station.name+" / "+str(remaining)+" UNITS"+(" / DEPLETED" if remaining==0 else ""),
 		"binding":game.preferences.binding_text("use_asset"),"scene":game.level,"player":game.player,
 		"origin":game.player.camera.global_position,"direction":-game.player.camera.global_basis.z,"tick":Engine.get_physics_frames()}
@@ -157,10 +168,11 @@ func tick(game, observer: CharacterBody3D) -> void:
 					refresh(game)
 					game.notify("RESERVOIR TRANSFER COMPLETE")
 	if not game._passive_scan_current(observer,game.level): return
-	_cache_display(game)
 	# Real movement only. Teleports/load/recovery call reset; defensive large
 	# discontinuities also reset instead of creating a world-spanning magnet.
-	if start.distance_to(point)>2.0 or not _clear(game,game.level.to_global(start+Vector3.UP*.55),game.level.to_global(point+Vector3.UP*.55)): return
+	if start.distance_to(point)>2.0 or not _clear(game,game.level.to_global(start+Vector3.UP*.55),game.level.to_global(point+Vector3.UP*.55)):
+		_cache_display(game)
+		return
 	var drops: Array = game.state.earned_supply.loot_drops.duplicate(true)
 	var changed: bool = false
 	for drop in drops:

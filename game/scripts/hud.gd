@@ -27,6 +27,9 @@ var _menu_chapter: int = -1
 var weapon_asset: String = ""
 var labels: Dictionary = {}
 var view: Dictionary = {}
+var _last_draw_was_world := false
+var _last_draw_had_no_level := false
+var _last_backdrop_chapter := -2
 var survey: Node2D
 var marker_art: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/hud/marker_glyphs.json")).sprites
 var hud_art: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/hud/hud_kit.json")).sprites
@@ -160,6 +163,7 @@ func _font_color(label: Label, color: Color) -> void:
 		label.add_theme_color_override("font_color",color)
 
 func _process(_delta: float) -> void:
+	if not is_visible_in_tree(): return
 	view = draw_state()
 	var active: bool = not view.is_empty() and game.playing
 	for id in labels:
@@ -202,7 +206,19 @@ func _process(_delta: float) -> void:
 	message_label.visible = not message_label.text.is_empty()
 	message_label.position = Vector2(16,100 if not view.get("boss",{}).is_empty() else 64) if active else Vector2(16,324)
 	message_label.size = Vector2(608,68) if active else Vector2(608,36)
-	queue_redraw()
+	var world_view := game.level != null and game.player != null
+	if world_view:
+		# The weapon, aim marker and combat overlays can change every render.
+		queue_redraw()
+	else:
+		# CanvasItem retains the static title/illustration commands. Labels
+		# own their own invalidation (including an expiring transmission).
+		var chapter := _requested_backdrop_chapter()
+		if _last_draw_was_world or (game.level == null) != _last_draw_had_no_level or chapter != _last_backdrop_chapter:
+			queue_redraw()
+		_last_backdrop_chapter = chapter
+	_last_draw_was_world = world_view
+	_last_draw_had_no_level = game.level == null
 
 # Camera and HUD canvas transforms determine placement; no fixed resolution ratio.
 func aim_cue() -> Dictionary:
@@ -219,7 +235,7 @@ func aim_cue() -> Dictionary:
 func damage_flash_alpha() -> float:
 	return minf(0.45,game.damage_flash*1.3)*(0.6 if game.settings.reduced_damage_flashes else 1.0)
 
-func menu_backdrop_texture() -> Texture2D:
+func _requested_backdrop_chapter() -> int:
 	var chapter: int = -1
 	if is_instance_valid(game):
 		var panel = game.get("menu")
@@ -227,6 +243,10 @@ func menu_backdrop_texture() -> Texture2D:
 		if panel is Control and scroll is Control and scroll.visible:
 			var requested = panel.get_meta("chapter_intro",-1)
 			if requested is int and requested >= 0 and requested < 8: chapter = requested
+	return chapter
+
+func menu_backdrop_texture() -> Texture2D:
+	var chapter := _requested_backdrop_chapter()
 	if chapter >= 0:
 		if _menu_chapter != chapter or _chapter_background == null:
 			_menu_chapter = chapter

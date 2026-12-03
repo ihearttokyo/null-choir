@@ -23,13 +23,15 @@ func run() -> void:
  assert(game.menu.get_meta("chapter_intro") == 0)
  assert(game.menu.get_child(1).text == "Merciful" and game.menu.get_child(1).has_focus())
  assert(game.state.to_dict() == before)
+ var intake_art: Texture2D = game.hud.menu_backdrop_texture()
+ assert(intake_art != null and intake_art != title and intake_art.get_size() == Vector2(1280,720))
  await process_frame
  await process_frame
  var edge: float = game.menu_scroll.global_position.x + game.menu_scroll.size.x - game.menu_scroll.get_v_scroll_bar().size.x
  for child in game.menu.get_children():
   if child is Control: assert(child.global_position.x + child.size.x <= edge + 1)
  var briefing: RichTextLabel = game.menu.get_child(game.menu.get_child_count() - 1)
- assert(briefing.focus_mode == Control.FOCUS_ALL and "Find both seals" in briefing.text)
+ assert(briefing.focus_mode == Control.FOCUS_ALL and "Your shift begins at the service lift." in briefing.text)
  for step in range(4):
   var event = InputEventKey.new()
   event.keycode = KEY_TAB
@@ -47,8 +49,10 @@ func run() -> void:
   game._show_chapter_intro(depth)
   assert(game.menu.get_meta("chapter_intro") == depth)
   assert(game.menu.get_child(1).text == "Descend" and game.menu.get_child(1).has_focus())
+  assert("Find both seals" in game.menu.get_child(game.menu.get_child_count() - 1).text)
   var art: Texture2D = game.hud.menu_backdrop_texture()
-  assert(art != title and art.get_size() == Vector2(640, 360))
+  var expected_size := Vector2(1672,941) if depth in [3,4] else Vector2(640,360)
+  assert(art != null and art != title and art.get_size() == expected_size)
   assert(game.state.to_dict() == before and not FileAccess.file_exists(game.progress_path))
   game._show_menu("UNRELATED MENU", [["Back", game.show_title]])
   assert(game.menu.get_meta("chapter_intro", -1) == -1 and game.hud.menu_backdrop_texture() == title)

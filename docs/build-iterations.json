@@ -40,6 +40,11 @@
       "ordinal": 98,
       "candidate": "intake-art-world-native-v16-20261105",
       "status": "reserved"
+    },
+    {
+      "ordinal": 99,
+      "candidate": "the-red-door",
+      "status": "reserved"
     }
   ]
 }
