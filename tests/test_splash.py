@@ -1,4 +1,4 @@
-"""Current hosted v0.097 delivery plus historical README, static-page/privacy/license contracts.
+"""Current hosted v0.099 delivery plus historical README, static-page/privacy/license contracts.
 GitHub Pages is retired. docs/ is historical material, NOT the current download host.
 The v0.096 README is an exact pinned provenance snapshot;06.1 stays immutable history.
 """
@@ -73,6 +73,13 @@ assert evidence=={'source_native_frames':326,'source_native_chapters':8,'actual_
 current_primary=current_readme.split('## Playtest download',1)[1].split('### ',1)[0]
 assert re.search(r'\[Enter the NULL CHOIR download page\]\('+re.escape(SITE)+r'/?\)',current_primary)
 assert 'ihearttokyo.github.io' not in current_primary
+assert 'https://github.com/ihearttokyo/null-choir/releases/download/v0.099/Null-Choir-v0.099.zip' in current_primary
+assert '0d04b4c2a6f5cca3617bd1d80fcc1843c9cb28c78bfa058f64ea1a375d885b09' in current_primary and '297,709,696 bytes' in current_primary
+assert '15411dfdf9c7bea1b0489e7adace01200db66b1a17691a062227249c2445febd' in current_primary and '77a80921c510e627f4abdf3825ae978234651c3b/game' in current_primary
+assert 'v0.099 release details' in current_primary and 'Current release: Null Choir v0.099' in current_readme
+release99=(ROOT/'docs/releases/v0.099.md').read_text()
+assert all(v in release99 for v in ('https://github.com/ihearttokyo/null-choir/releases/download/v0.099/Null-Choir-v0.099.zip','0d04b4c2a6f5cca3617bd1d80fcc1843c9cb28c78bfa058f64ea1a375d885b09','15411dfdf9c7bea1b0489e7adace01200db66b1a17691a062227249c2445febd','77a80921c510e627f4abdf3825ae978234651c3b'))
+current_primary=current_readme.split('### v0.097 rollback and verification',1)[1].split('### ',1)[0]
 assert re.search(r'\[Download[^\]]*v0\.097[^\]]*\]\('+re.escape(download97)+r'\)',current_primary)
 assert archive['sha256'] in current_primary and format(archive['bytes'],',')+' bytes' in current_primary
 assert pck['sha256'] in current_primary
@@ -194,4 +201,4 @@ for retired in ['deploy-pages','upload-pages-artifact','pages: write','id-token:
     assert retired not in workflow, 'Retired GitHubPages deployment must not be reintroduced'
 agents=(ROOT/'AGENTS.md').read_text()
 assert 'matching tested standalone build'in agents and 'unverified build'in agents
-print('PASS current97 ChatGPT Site/verified artifact and immutable96/Preview06.1/Preview06 historical rollback contract, historical page accessibility/privacy, license parity and non-deploying CI')
+print('PASS current99 release and historical97/96/Preview06.1/Preview06 historical rollback contract, historical page accessibility/privacy, license parity and non-deploying CI')
