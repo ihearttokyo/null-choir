@@ -6,6 +6,13 @@ const Routes = preload("res://scripts/navigation_routes.gd")
 const Landmarks = preload("res://scripts/level_landmarks.gd")
 const GateArt = preload("res://scripts/gate_art.gd")
 const WallArchitecture = preload("res://scripts/wall_architecture.gd")
+const IntakePracticals = preload("res://scripts/intake_practicals.gd")
+const IntakeMachineryState = preload("res://scripts/intake_machinery.gd")
+const INTAKE_SERVICE_SCENES: Dictionary = {
+	"skin_bell":"res://assets/art/world/intake_bell_service_v3.glb",
+	"siphon_heart":"res://assets/art/world/intake_heart_service_v3.glb"
+}
+const INTAKE_HEART_FRAME_SCENE: String = "res://assets/art/world/intake_heart_frame_v2.glb"
 const PURPOSE_ART = {
 	"ammo":"marker_ammo", "health":"marker_health", "armor":"marker_armor",
 	"key":"marker_key", "weapon":"marker_weapon", "story":"marker_story",
@@ -22,20 +29,35 @@ var healing_stations: Dictionary = {}
 var healing_machinery = HealingMachinery.new()
 var gate_presentations: Dictionary = {}
 var floor_bodies: Array[StaticBody3D] = []
-# Instances retain meshes, not their PackedScene; keep one owner per art ID.
+# Instances retain meshes, not their PackedScene; cache scenes by art ID/path contract.
 var _model_scenes: Dictionary = {}
 var _threat_stand_resources: Dictionary = {}
+var _intake_seven_lamp_practicals: Node3D
+var _intake_practicals_reduced: bool = false
+var intake_machine_services: Dictionary = {}
+var intake_machine_controls: Dictionary = {}
 
 func build(owner_game: Node, index: int) -> bool:
 	if not layout.load_level(index):
 		return false
 	game = owner_game
+	_intake_seven_lamp_practicals = null
+	_intake_practicals_reduced = _reduced_intake_effects()
+	intake_machine_services.clear()
+	intake_machine_controls.clear()
 	_build_geometry()
 	_build_environment()
 	_build_scenery()
 	Landmarks.build(self,layout)
 	for hero in layout.data.heroes:
-		_place_model(hero.id,layout.world_position(hero.cell)+Vector3.UP*hero.get("height",0.0),hero.yaw)
+		var hero_scene_override: String = ""
+		if str(layout.data.get("id","")) == "intake" and str(hero.get("id","")) == "siphon_heart":
+			hero_scene_override = INTAKE_HEART_FRAME_SCENE
+		var hero_root: Node3D = _place_model(hero.id,layout.world_position(hero.cell)+Vector3.UP*hero.get("height",0.0),hero.yaw,[1,1,1],hero_scene_override)
+		if hero_root == null:
+			return false
+		if index == 0 and IntakeMachineryState.IDS.has(hero.id):
+			if not _attach_intake_machine_service(hero,hero_root): return false
 		if not hero.has("base"): continue
 		var base = _box(Vector3(hero.base[0],hero.base[1],hero.base[2]),layout.world_position(hero.cell)+Vector3.UP*(hero.base[1]/2),null,true)
 		if hero.get("round",false):
@@ -57,7 +79,230 @@ func build(owner_game: Node, index: int) -> bool:
 		return false
 	_build_healing_practicals()
 	refresh_machine_lights()
+	if not present_intake_machinery(game.state.intake_machinery):
+		layout.load_error = "Intake service visual state cannot bind the saved finite machine modes"
+		return false
 	_build_navigation()
+	return true
+
+func _attach_intake_machine_service(hero: Dictionary, hero_root: Node3D) -> bool:
+	var id: String = str(hero.get("id",""))
+	var path: String = INTAKE_SERVICE_SCENES.get(id,"")
+	if path.is_empty() or not ResourceLoader.exists(path):
+		layout.load_error = "Intake machine service asset unavailable for "+id+": "+path
+		return false
+	var packed: Variant = load(path)
+	if not packed is PackedScene:
+		layout.load_error = "Intake machine service asset is not a scene for "+id+": "+path
+		return false
+	var assembly: Variant = packed.instantiate()
+	if not assembly is Node3D:
+		if assembly is Node: assembly.free()
+		layout.load_error = "Intake machine service root must be Node3D for "+id
+		return false
+	var expected_root: String = "BellServiceRoot" if id == "skin_bell" else "HeartServiceRoot"
+	var source_root: Node3D = assembly
+	if assembly.name != expected_root:
+		# Godot 4.7 imports these GLBs beneath an identity scene wrapper. Bind only
+		# the one exact contract root directly below it; no alias/deep-name search.
+		if assembly.get_child_count() != 1 or not assembly.get_child(0) is Node3D or assembly.get_child(0).name != expected_root or not _intake_identity_transform(assembly):
+			assembly.free()
+			layout.load_error = "Intake service "+id+" imported root wrapper violates the exact v2 scene contract"
+			return false
+		source_root = assembly.get_child(0)
+	if not _intake_service_root_transform_is_valid(id,source_root):
+		assembly.free()
+		layout.load_error = "Intake service "+id+" source root transform differs from its part contract"
+		return false
+	assembly.name = "IntakeService_"+id
+	# Source/export local origin is hero-local; inherit its authored transform once.
+	hero_root.add_child(assembly)
+	if not assembly.find_children("*","CollisionObject3D",true,false).is_empty():
+		assembly.queue_free()
+		layout.load_error = "Intake service asset must not add gameplay collision for "+id
+		return false
+	var roles: Dictionary = {}
+	if id == "skin_bell":
+		roles = {"housing":"ServiceHousing","load_link":"LoadLink","plaque":"IndexedPlaque","baffle":"Baffle","pointer":"Pointer",
+			"restraint_reveal":"RestraintReveal","restraint_effigy":"RestraintEffigy","restraint_cuffs":"RestraintCuffs",
+			"crown_load_cable":"CrownLoadCable","crown_load_eye":"CrownLoadEye","roof_restraint_collar":"RoofRestraintCollar"}
+	else:
+		roles = {"recirculate_branch":"ReturnBranchRecirculate","shunted_branch":"ReturnBranchShunted",
+			"wheel":"ValveWheel","recirculate":"ReturnRecirculate","shunted":"ReturnShunted",
+			"recirculate_tendon_taut":"RestraintTendonRecirculateTaut","recirculate_tendon_slack":"RestraintTendonRecirculateSlack",
+			"shunted_tendon_taut":"RestraintTendonShuntedTaut","shunted_tendon_slack":"RestraintTendonShuntedSlack",
+			"recirculate_eyelet":"HeartEyeletRecirculate","shunted_eyelet":"HeartEyeletShunted","restraint_hardware":"HeartRestraintHardware",
+			"recirculate_cuff":"RestraintCuffRecirculate","shunted_cuff":"RestraintCuffShunted",
+			"anatomy_core":"HeartAnatomyCore","coronary_vessels":"HeartCoronaryVessels",
+			"operated_reveal":"OperatedHeartReveal","reveal_cover":"HeartRevealCover","reveal_cover_shell":"HeartRevealCoverShell"}
+	for role in roles:
+		var part: Node = source_root.find_child(str(roles[role]),true,false)
+		if part == null or not part is Node3D:
+			assembly.queue_free()
+			layout.load_error = "Intake service "+id+" missing Node3D part "+str(roles[role])
+			return false
+		roles[role] = part
+	if id == "skin_bell":
+		if roles.pointer == roles.baffle:
+			assembly.queue_free()
+			layout.load_error = "Intake bell pointer and baffle must be independent semantic parts"
+			return false
+		if not _intake_service_hierarchy_is_valid(id,source_root,roles):
+			assembly.queue_free()
+			layout.load_error = "Intake bell service hierarchy violates the source part contract"
+			return false
+	else:
+		if roles.recirculate == roles.shunted or roles.wheel == roles.recirculate or roles.wheel == roles.shunted or roles.recirculate_branch == roles.shunted_branch:
+			assembly.queue_free()
+			layout.load_error = "Intake heart valve and both return markers must be independent"
+			return false
+		if not _intake_service_hierarchy_is_valid(id,source_root,roles):
+			assembly.queue_free()
+			layout.load_error = "Intake heart service hierarchy violates the source part contract"
+			return false
+		if not _prepare_imported_heart_core_material(roles.anatomy_core):
+			assembly.queue_free()
+			layout.load_error = "Intake heart anatomy core lacks the exact imported COLOR_0 material contract"
+			return false
+	var contact: Node3D = roles.pointer if id == "skin_bell" else roles.wheel
+	var outward_local: Vector3 = Vector3(0,0,1)
+	var outward: Vector3 = hero_root.global_basis * outward_local
+	if outward.length_squared() < 0.99:
+		assembly.queue_free()
+		layout.load_error = "Intake service face transform is not finite for "+id
+		return false
+	var record: Dictionary = {"id":id,"hero":hero_root,"assembly":assembly,"source_root":source_root,"contact":contact,
+		"roles":roles,"outward":outward.normalized(),"rest":{},"tween":null}
+	for role in roles:
+		record.rest[role] = roles[role].rotation
+	var practical := OmniLight3D.new()
+	practical.name = "IntakeServiceReveal_"+id
+	practical.light_color = Color(1.0,0.62,0.34)
+	practical.light_energy = 0.85 if id == "skin_bell" else 0.72
+	practical.omni_range = 4.8 if id == "skin_bell" else 3.8
+	practical.shadow_enabled = false
+	practical.set_meta("practical_source","intake_service_"+id)
+	var light_mount: Node3D = roles.baffle if id == "skin_bell" else roles.wheel
+	light_mount.add_child(practical)
+	intake_machine_services[id] = record
+	intake_machine_controls[id] = {"contact":contact,"outward":record.outward,"service":record}
+	return true
+
+func _intake_service_hierarchy_is_valid(id: String, assembly: Node3D, roles: Dictionary) -> bool:
+	# A copied name in the wrong exported branch is not a bindable animation target.
+	# The part contract is deliberately an exact tree, not a fuzzy alias search.
+	var expected_parents: Dictionary = {}
+	if id == "skin_bell":
+		expected_parents = {"housing":assembly,"load_link":assembly,"plaque":assembly,"baffle":assembly,"pointer":assembly,
+			"restraint_reveal":assembly,"restraint_effigy":roles.restraint_reveal,"restraint_cuffs":roles.restraint_reveal,
+			"crown_load_cable":assembly,"crown_load_eye":assembly,"roof_restraint_collar":assembly}
+	else:
+		expected_parents = {"recirculate_branch":assembly,"shunted_branch":assembly,"wheel":assembly,
+			"recirculate":roles.recirculate_branch,"recirculate_tendon_taut":roles.recirculate_branch,"recirculate_tendon_slack":roles.recirculate_branch,
+			"shunted":roles.shunted_branch,"shunted_tendon_taut":roles.shunted_branch,"shunted_tendon_slack":roles.shunted_branch,
+			"recirculate_eyelet":assembly,"shunted_eyelet":assembly,"restraint_hardware":assembly,
+			"recirculate_cuff":assembly,"shunted_cuff":assembly,
+			"anatomy_core":assembly,"coronary_vessels":assembly,"operated_reveal":assembly,"reveal_cover":assembly,
+			"reveal_cover_shell":roles.reveal_cover}
+	var seen: Dictionary = {assembly.get_instance_id():true}
+	for role in roles:
+		var part: Variant = roles[role]
+		if not part is Node3D or part == assembly or part.get_parent() != expected_parents.get(role): return false
+		var instance_id: int = part.get_instance_id()
+		if seen.has(instance_id): return false
+		seen[instance_id] = true
+	return expected_parents.size() == roles.size()
+
+func _intake_identity_transform(node: Node3D) -> bool:
+	return node.position.is_equal_approx(Vector3.ZERO) and node.rotation.is_equal_approx(Vector3.ZERO) and node.scale.is_equal_approx(Vector3.ONE)
+
+func _intake_service_root_transform_is_valid(id: String, source_root: Node3D) -> bool:
+	if not source_root.scale.is_equal_approx(Vector3.ONE): return false
+	if id == "skin_bell":
+		return source_root.position.is_equal_approx(Vector3(0,0.89,2.7)) and source_root.rotation.is_equal_approx(Vector3.ZERO)
+	return source_root.position.is_equal_approx(Vector3.ZERO) and source_root.rotation.is_equal_approx(Vector3.ZERO)
+
+func _prepare_imported_heart_core_material(core_node: Node) -> bool:
+	# Godot's GLTF importer preserves COLOR_0 in the mesh but leaves the active
+	# StandardMaterial3D vertex-color switch off. Adapt a per-instance override,
+	# never the shared imported mesh/material resource, after exact source checks.
+	if not core_node is MeshInstance3D or core_node.mesh == null or core_node.mesh.get_surface_count() < 1: return false
+	var core: MeshInstance3D = core_node
+	for surface in range(core.mesh.get_surface_count()):
+		var arrays: Array = core.mesh.surface_get_arrays(surface)
+		if arrays.size() <= Mesh.ARRAY_VERTEX or arrays.size() <= Mesh.ARRAY_COLOR: return false
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		if vertices.is_empty() or vertices.size() != colors.size(): return false
+		var imported_material: Material = core.get_active_material(surface)
+		if not imported_material is StandardMaterial3D: return false
+		var source_material: StandardMaterial3D = imported_material
+		if source_material.albedo_texture != null or source_material.normal_texture != null or source_material.metallic_texture != null or source_material.roughness_texture != null: return false
+		if absf(source_material.albedo_color.r-1.0) > 0.001 or absf(source_material.albedo_color.g-1.0) > 0.001 or absf(source_material.albedo_color.b-1.0) > 0.001 or absf(source_material.metallic) > 0.001 or absf(source_material.roughness-0.42) > 0.01: return false
+		var nonwhite: bool = false
+		for color in colors:
+			for component in [color.r,color.g,color.b,color.a]:
+				if not is_finite(component) or component < 0.0 or component > 1.0: return false
+			if absf(color.r-1.0) > 0.001 or absf(color.g-1.0) > 0.001 or absf(color.b-1.0) > 0.001: nonwhite = true
+		if not nonwhite: return false
+		var adapted: StandardMaterial3D = source_material.duplicate() as StandardMaterial3D
+		if adapted == null: return false
+		adapted.vertex_color_use_as_albedo = true
+		adapted.vertex_color_is_srgb = false
+		adapted.albedo_color = Color.WHITE
+		core.set_surface_override_material(surface,adapted)
+		var active: Material = core.get_active_material(surface)
+		if not active is StandardMaterial3D: return false
+		var active_standard: StandardMaterial3D = active
+		if not active_standard.vertex_color_use_as_albedo or active_standard.vertex_color_is_srgb: return false
+	return true
+
+func present_intake_machinery(payload: Variant, animate: bool = false) -> bool:
+	if not IntakeMachineryState.valid(payload): return false
+	if layout.data.get("id","") != "intake": return payload == IntakeMachineryState.fresh()
+	for id in IntakeMachineryState.IDS:
+		if not intake_machine_services.has(id): return false
+		var record: Dictionary = intake_machine_services[id]
+		var roles: Dictionary = record.roles
+		var rest: Dictionary = record.rest
+		var machine: Dictionary = payload.machines[id]
+		var mode: String = str(machine.mode)
+		var tween: Tween = record.get("tween")
+		if tween != null and tween.is_running(): tween.kill()
+		record["tween"] = null
+		var targets: Dictionary = {}
+		if id == "skin_bell":
+			targets["baffle"] = rest.baffle + Vector3(0,deg_to_rad(75.0) if mode == "damped" else 0.0,0)
+			targets["pointer"] = rest.pointer + Vector3(0,0,deg_to_rad(45.0) if mode == "damped" else 0.0)
+			roles.restraint_reveal.visible = true
+			roles.restraint_effigy.visible = true
+			roles.restraint_cuffs.visible = true
+			roles.crown_load_cable.visible = true
+			roles.crown_load_eye.visible = true
+			roles.roof_restraint_collar.visible = true
+		else:
+			targets["wheel"] = rest.wheel + Vector3(0,0,deg_to_rad(60.0) if mode == "shunted" else 0.0)
+			targets["reveal_cover"] = rest.reveal_cover + Vector3(0,deg_to_rad(85.0) if machine.operated else 0.0,0)
+			roles.recirculate_branch.visible = true
+			roles.shunted_branch.visible = true
+			roles.recirculate.visible = mode == "recirculate"
+			roles.shunted.visible = mode == "shunted"
+			roles.recirculate_tendon_taut.visible = mode == "recirculate"
+			roles.recirculate_tendon_slack.visible = mode == "shunted"
+			roles.shunted_tendon_taut.visible = mode == "shunted"
+			roles.shunted_tendon_slack.visible = mode == "recirculate"
+			for role in ["recirculate_eyelet","shunted_eyelet","restraint_hardware","recirculate_cuff","shunted_cuff","anatomy_core","coronary_vessels","operated_reveal","reveal_cover_shell"]:
+				roles[role].visible = true
+		if animate and not _reduced_intake_effects() and is_inside_tree():
+			var transition: Tween = create_tween()
+			transition.set_pause_mode(Tween.TWEEN_PAUSE_BOUND)
+			transition.set_parallel(true)
+			transition.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			for role in targets:
+				transition.tween_property(roles[role],"rotation",targets[role],0.65)
+			record["tween"] = transition
+		else:
+			for role in targets: roles[role].rotation = targets[role]
 	return true
 
 func _build_gate(spec: Dictionary) -> void:
@@ -250,21 +495,64 @@ func _build_surface_patch(bank_material: Material) -> void:
 		floor_bodies.append(mesh.get_child(0))
 
 # Blender -Y fronts export as Godot +Z; these are Godot-space yaw angles.
-func _place_model(id: String, position_world: Vector3, yaw: float = 0.0, scale_model: Array = [1,1,1]) -> Node3D:
-	if not _model_scenes.has(id):
-		_model_scenes[id] = load("res://assets/art/world/"+id+".glb")
-	var model = _model_scenes[id].instantiate()
+func _place_model(id: String, position_world: Vector3, yaw: float = 0.0, scale_model: Array = [1,1,1], scene_path_override: String = "") -> Node3D:
+	var scene_path: String = scene_path_override if not scene_path_override.is_empty() else "res://assets/art/world/"+id+".glb"
+	# Keep the existing PackedScene ownership cache, with a path-specific key for
+	# the Intake-only frame so the unchanged original siphon_heart scene remains
+	# available to every other context and cannot be a silent missing-frame fallback.
+	var cache_key: String = id if scene_path_override.is_empty() else id+"::"+scene_path_override
+	if not _model_scenes.has(cache_key):
+		if not scene_path_override.is_empty() and not ResourceLoader.exists(scene_path):
+			layout.load_error = "Required Intake heart frame asset unavailable: "+scene_path
+			return null
+		var loaded: Resource = load(scene_path)
+		if not loaded is PackedScene:
+			if not scene_path_override.is_empty():
+				layout.load_error = "Required Intake heart frame asset is not a scene: "+scene_path
+			return null
+		_model_scenes[cache_key] = loaded
+	var model: Variant = _model_scenes[cache_key].instantiate()
+	if not model is Node3D:
+		if model is Node: model.free()
+		if not scene_path_override.is_empty():
+			layout.load_error = "Required Intake heart frame root must be Node3D: "+scene_path
+		return null
+	if not scene_path_override.is_empty():
+		# Keep the hero's established scene-instance name while swapping only the
+		# Intake art payload; the frame's imported internal root remains untouched.
+		model.name = id
 	add_child(model)
 	model.position = position_world
 	model.rotation.y = deg_to_rad(yaw)
 	model.scale = Vector3(scale_model[0],scale_model[1],scale_model[2])
 	return model
 
+func _reduced_intake_effects() -> bool:
+	if game == null or not is_instance_valid(game):
+		return false
+	return bool(game.settings.get("sound_test_reduced_motion",false) or game.settings.get("reduced_damage_flashes",false))
+
+func _process(_delta: float) -> void:
+	var reduced: bool = _reduced_intake_effects()
+	if reduced == _intake_practicals_reduced:
+		return
+	_intake_practicals_reduced = reduced
+	if is_instance_valid(_intake_seven_lamp_practicals) and _intake_seven_lamp_practicals.has_method("set_reduced_effects"):
+		_intake_seven_lamp_practicals.call("set_reduced_effects",reduced)
+	if reduced and layout.data.get("id","") == "intake" and is_instance_valid(game):
+		# A new reduced-effects preference cancels any in-flight mechanical pose;
+		# final mode/reveal state stays exact and no transition data is persisted.
+		present_intake_machinery(game.state.intake_machinery)
+
 func _build_scenery() -> void:
 	# Boundary ribs are now actual chapter wall volumes, not repeated front overlays.
 	for spec in layout.data.scenery:
 		var position_world = layout.world_position(spec.cell)+Vector3.UP*spec.get("height",0.0)
-		_place_model(spec.art,position_world,spec.get("yaw",0),spec.get("scale",[1,1,1]))
+		var model: Node3D = _place_model(spec.art,position_world,spec.get("yaw",0),spec.get("scale",[1,1,1]))
+		if spec.art == "intake_seven_lamps":
+			# Attach to this actual imported model, inheriting its authored transform exactly once.
+			_intake_seven_lamp_practicals = IntakePracticals.attach_seven_lamp_flames(model,_reduced_intake_effects())
+			_intake_practicals_reduced = _reduced_intake_effects()
 		for support in spec.get("supports",[]):
 			var scale_model = spec.get("scale",[1,1,1])
 			var factor = Vector3(scale_model[0],scale_model[1],scale_model[2])

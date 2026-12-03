@@ -43,10 +43,13 @@ func run() -> void:
 	# Checkpoint and entry keep exact native float32 floor positions across JSON.
 	state.mark_checkpoint("entry",Vector3(18,0.04,134))
 	state.mark_checkpoint("fractional_floor",Vector3(102,0.04,78))
-	var path = "user://campaign_contract.json"
+	var path = "user://campaign_contract_"+str(OS.get_process_id())+"_"+str(Time.get_ticks_usec())+".json"
 	if not expect(state.save_progress(path) == OK): return
 	if not expect(restored.load_progress(path)): return
-	if not expect(restored.to_dict() == state.to_dict()): return
+	var expected_disk: Dictionary = state.to_dict()
+	for envelope in [expected_disk,expected_disk.checkpoint,expected_disk.level_start]:
+		envelope.earned_supply = JSON.parse_string(JSON.stringify(envelope.earned_supply,"",true,true))
+	if not expect(restored.to_dict() == expected_disk): return
 	state.health = 73
 	if not expect(state.save_progress(path) == OK): return
 	if not expect(restored.load_progress(path) and restored.health == 73): return

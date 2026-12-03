@@ -453,14 +453,54 @@ class QualifiedCurrentThresholdSourceTests(unittest.TestCase):
             return data
         return {'qualify':qualify,'record':record,
                 'qualified96_generation96':self.consumer['qualified96_generation96'],
-                'qualified97_generation97':self.consumer['qualified97_generation97']}
+                'qualified97_generation97':self.consumer['qualified97_generation97'],
+                'qualified98_generation98':self.consumer['qualified98_generation98'],
+                'qualified98_historical_source':self.consumer['qualified98_historical_source']}
+
+    def _v097_source_fixture(self, folder):
+        """Isolated exact v097 Main/Level bytes; never alias today's live sources."""
+        root=Path(folder)
+        for relative in (validator.MAIN_SOURCE,'game/scripts/level.gd'):
+            current_row=self.value['current_sources'][relative]
+            snapshot=(self.repository/'source/art/consumer-qualification-v0099/provenance/historical97'
+                      /relative.removeprefix('game/'))
+            data=snapshot.read_bytes()
+            self.assertEqual(len(data),current_row['bytes'])
+            self.assertEqual(digest(data),current_row['sha256'])
+            destination=root/relative
+            destination.parent.mkdir(parents=True,exist_ok=True)
+            destination.write_bytes(data)
+            historical=self.parent['historical_sources'][relative]
+            retained=self.repository/historical['path']
+            self.assertEqual(len(retained.read_bytes()),historical['bytes'])
+            self.assertEqual(digest(retained.read_bytes()),historical['sha256'])
+            archived=root/historical['path']
+            archived.parent.mkdir(parents=True,exist_ok=True)
+            archived.write_bytes(retained.read_bytes())
+        compatibility=self.repository/'source/art/living-thresholds-v3/compatibility/main-before-worker-selftest-fix.gd'
+        archived=root/'source/art/living-thresholds-v3/compatibility/main-before-worker-selftest-fix.gd'
+        archived.parent.mkdir(parents=True,exist_ok=True)
+        archived.write_bytes(compatibility.read_bytes())
+        descriptor=self.repository/'source/art/living-thresholds-v3/compatibility/main-worker-selftest-compatibility-v1.json'
+        descriptor_copy=root/'source/art/living-thresholds-v3/compatibility/main-worker-selftest-compatibility-v1.json'
+        descriptor_copy.write_bytes(descriptor.read_bytes())
+        return root
 
     def test_Main_Level_exact_current_before_exact_history(self):
+        with tempfile.TemporaryDirectory() as folder:
+            fixture=self._v097_source_fixture(folder)
+            for relative in [validator.MAIN_SOURCE,'game/scripts/level.gd']:
+                events=[];expected=self.parent['historical_sources'][relative]
+                with patch.object(validator,'_current_consumer_compatibility',return_value=self.compat(events=events)):
+                    old=validator._qualified96_threshold_source(fixture,relative,(fixture/relative).read_bytes(),expected['sha256'])
+                self.assertEqual(digest(old),expected['sha256']);self.assertEqual(events,['qualified97',relative,expected['path']])
+
+    def test_v097_current_receipt_refuses_modern_live_Main_and_Level(self):
         for relative in [validator.MAIN_SOURCE,'game/scripts/level.gd']:
-            events=[];expected=self.parent['historical_sources'][relative]
-            with patch.object(validator,'_current_consumer_compatibility',return_value=self.compat(events=events)):
-                old=validator._qualified96_threshold_source(self.repository,relative,(self.repository/relative).read_bytes(),expected['sha256'])
-            self.assertEqual(digest(old),expected['sha256']);self.assertEqual(events,['qualified97',relative,expected['path']])
+            live=(self.repository/relative).read_bytes()
+            expected=self.parent['historical_sources'][relative]['sha256']
+            with self.subTest(path=relative),patch.object(validator,'_current_consumer_compatibility',return_value=self.compat()),self.assertRaises(ValueError):
+                validator._qualified96_threshold_source(self.repository,relative,live,expected)
 
     def test_foreign_supplied_or_receipt_or_history_cannot_alias(self):
         relative=validator.MAIN_SOURCE;current=(self.repository/relative).read_bytes();expected=validator.SELFTEST_MAIN_SHA
@@ -476,10 +516,68 @@ class QualifiedCurrentThresholdSourceTests(unittest.TestCase):
             validator._qualified96_threshold_source(self.repository,validator.MAIN_SOURCE,b'foreign',validator.SELFTEST_MAIN_SHA)
         with self.assertRaises(ValueError):validator._qualified96_threshold_source(self.repository,'game/scripts/gate_art.gd',b'foreign','0'*64)
 
+    def test_current98_threshold_bridge_requires_exact_declared_history(self):
+        relative=validator.MAIN_SOURCE
+        current=(self.repository/relative).read_bytes()
+        current_row={'path':relative,'bytes':len(current),'sha256':digest(current)}
+        historical=self.parent['historical_sources'][relative]
+        value={'schema':'null-choir-exact-current-art-consumers-v0098-v1',
+               'status':'CAPTURED_PENDING_INDEPENDENT_REVIEW',
+               'source_contract':{'sha256':'a'*64},'scope':self.consumer['SCOPE98_RECEIPT'],
+               'current_sources':{relative:current_row},
+               'historical_consumer_sources':{relative:[{'origin':'v097_historical96','snapshot':historical}]}}
+        def c_record(root,row):
+            data=(root/row['path']).read_bytes()
+            if len(data)!=row['bytes'] or digest(data)!=row['sha256']:
+                raise ValueError('resident/receipt source mismatch')
+            return data
+        compat={'qualify':lambda root:value,'record':c_record,
+                'qualified96_generation96':lambda _value:False,
+                'qualified97_generation97':lambda _value:False,
+                'qualified98_generation98':lambda candidate:candidate is value,
+                'qualified98_historical_source':lambda candidate,path,sha:
+                    historical if candidate is value and path==relative and sha==historical['sha256']
+                    else (_ for _ in ()).throw(ValueError('wrong history'))}
+        with patch.object(validator,'_current_consumer_compatibility',return_value=compat):
+            recovered=validator._qualified96_threshold_source(self.repository,relative,current,historical['sha256'])
+            self.assertEqual(digest(recovered),historical['sha256'])
+            with self.assertRaises(ValueError):
+                validator._qualified96_threshold_source(self.repository,relative,current,'0'*64)
+
+    def test_current99_threshold_bridge_requires_exact_declared_history(self):
+        relative=validator.MAIN_SOURCE
+        current=(self.repository/relative).read_bytes()
+        current_row={'path':relative,'bytes':len(current),'sha256':digest(current)}
+        historical=self.parent['historical_sources'][relative]
+        value={'schema':'null-choir-exact-current-art-consumers-v0099-v1',
+               'status':'CAPTURED_PENDING_INDEPENDENT_REVIEW',
+               'source_contract':{'sha256':'a'*64},'scope':self.consumer['SCOPE99_RECEIPT'],
+               'current_sources':{relative:current_row},
+               'historical_consumer_sources':{relative:[{'origin':'v097_historical96','snapshot':historical}]}}
+        def c_record(root,row):
+            data=(root/row['path']).read_bytes()
+            if len(data)!=row['bytes'] or digest(data)!=row['sha256']:
+                raise ValueError('resident/receipt source mismatch')
+            return data
+        compat={'qualify':lambda root:value,'record':c_record,
+                'qualified96_generation96':lambda _value:False,
+                'qualified97_generation97':lambda _value:False,
+                'qualified99_generation99':lambda candidate:candidate is value,
+                'qualified99_historical_source':lambda candidate,path,sha:
+                    historical if candidate is value and path==relative and sha==historical['sha256']
+                    else (_ for _ in ()).throw(ValueError('wrong history'))}
+        with patch.object(validator,'_current_consumer_compatibility',return_value=compat):
+            recovered=validator._qualified96_threshold_source(self.repository,relative,current,historical['sha256'])
+            self.assertEqual(digest(recovered),historical['sha256'])
+            with self.assertRaises(ValueError):
+                validator._qualified96_threshold_source(self.repository,relative,current,'0'*64)
+
     def test_exact_old_Main_descriptor_still_reconstructs(self):
         ref=json.loads((self.repository/'source/art/living-thresholds-v3/ledger.json').read_text())['native_code_compatibility']
-        with patch.object(validator,'_current_consumer_compatibility',return_value=self.compat()):
-            value=validator._main_selftest_compatibility(self.repository,ref,set())
+        with tempfile.TemporaryDirectory() as folder:
+            fixture=self._v097_source_fixture(folder)
+            with patch.object(validator,'_current_consumer_compatibility',return_value=self.compat()):
+                value=validator._main_selftest_compatibility(fixture,ref,set())
         self.assertEqual(value['historical_sha256'],validator.HISTORICAL_MAIN_SHA);self.assertEqual(value['current_sha256'],validator.SELFTEST_MAIN_SHA)
         self.assertEqual(value['scope'],validator.MAIN_COMPATIBILITY_SCOPE)
 

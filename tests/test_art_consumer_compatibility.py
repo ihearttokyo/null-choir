@@ -3,7 +3,10 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import stat
+import tempfile
 import unittest
 import types
 from unittest.mock import patch
@@ -13,38 +16,123 @@ spec = importlib.util.spec_from_file_location('current_consumers_test', ROOT / '
 c = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(c)
 
+HISTORICAL97_FIXTURES = {
+    'game/data/01_intake.json': 'tests/fixtures/consumer97-source-view/data/01_intake.json',
+    'game/export_presets.cfg': 'tests/fixtures/consumer97-source-view/export_presets.cfg',
+    'game/project.godot': 'tests/fixtures/consumer97-source-view/project.godot',
+    'game/scripts/build_info.gd': 'tests/fixtures/consumer97-source-view/scripts/build_info.gd',
+    'game/scripts/campaign.gd': 'tests/fixtures/consumer97-source-view/scripts/campaign.gd',
+    'game/scripts/descent_chart.gd': 'tests/fixtures/consumer97-source-view/scripts/descent_chart.gd',
+    'game/scripts/hud.gd': 'tests/fixtures/consumer97-source-view/scripts/hud.gd',
+    'game/scripts/level.gd': 'source/art/consumer-qualification-v0099/provenance/historical97/scripts/level.gd',
+    'game/scripts/main.gd': 'source/art/consumer-qualification-v0099/provenance/historical97/scripts/main.gd',
+    'game/scripts/earned_supply_runtime.gd': 'tests/fixtures/consumer97-source-view/scripts/earned_supply_runtime.gd',
+    'game/scripts/healing_machinery.gd': 'tests/fixtures/consumer97-source-view/scripts/healing_machinery.gd',
+    'game/scripts/preferences.gd': 'tests/fixtures/consumer97-source-view/scripts/preferences.gd',
+    'game/scripts/sprite_hit_query.gd': 'tests/fixtures/consumer97-source-view/scripts/sprite_hit_query.gd',
+    'game/scripts/wall_architecture.gd': 'tests/fixtures/consumer97-source-view/scripts/wall_architecture.gd',
+}
+
+
+def _regular_bytes(path):
+    if any(parent.is_symlink() for parent in (path, *path.parents)):
+        raise ValueError(f'historical97 fixture path contains symlink: {path}')
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f'historical97 fixture must be a regular file: {path}')
+    return path.read_bytes()
+
+
+class _Historical97Project:
+    """Sparse hardlink view of the exact retained97 inputs; never a current98 claim."""
+    EVIDENCE_GENERATIONS = (c.RECEIPT, c.RECEIPT95, c.RECEIPT96, c.RECEIPT97)
+
+    def __init__(self):
+        self._temporary = tempfile.TemporaryDirectory(prefix='.test-historical97-', dir=ROOT)
+        self.root = Path(self._temporary.name)
+        try:
+            self._materialize()
+        except BaseException:
+            self._temporary.cleanup()
+            raise
+
+    def close(self):
+        self._temporary.cleanup()
+
+    def _materialize(self):
+        contract = c.pinned_receipt(ROOT, c.SOURCE97, c.SOURCE97_SHA)
+        receipt = c.pinned_receipt(ROOT, c.RECEIPT97, c.RECEIPT97_SHA)
+        tracked = c._public97_json(ROOT, c.PUBLIC97_BINDINGS['tracked_game'])
+        rows = {}
+        for group in ('current_sources', 'current_art_resources',
+                      'current_weapon_art_resources', 'unchanged_runtime_assets'):
+            for relative, row in contract[group].items():
+                if relative in rows and rows[relative] != row:
+                    raise ValueError(f'conflicting retained97 source row: {relative}')
+                rows[relative] = row
+        for relative, metadata in tracked.items():
+            row = {'path': relative, **metadata}
+            if relative in rows and rows[relative] != row:
+                raise ValueError(f'retained97 tracked-game/source row mismatch: {relative}')
+            rows[relative] = row
+        for relative, artifact_key in (
+                ('game/tests/qualify_v0097_visibility.gd', 'producer'),
+                ('game/tests/qualify_v0097_visibility_supplement.gd', 'supplement_producer')):
+            artifact_row = c.PUBLIC97_BINDINGS[artifact_key] if artifact_key == 'producer' else c.PUBLIC97_SUPPLEMENT_BINDINGS['producer']
+            fixture = c.record(ROOT, artifact_row)
+            current = c.read_resident(ROOT, relative)
+            if current != fixture:
+                raise ValueError(f'retained97 producer source no longer matches its exact capture: {relative}')
+            rows[relative] = {'path': relative, 'bytes': len(current), 'sha256': c.sha(current)}
+        rows[c.PLAYER_PRE_V5['path']] = c.PLAYER_PRE_V5
+
+        for relative, row in rows.items():
+            source_relative = HISTORICAL97_FIXTURES.get(relative, relative)
+            source = ROOT / source_relative
+            data = _regular_bytes(source) if source_relative.startswith('tests/fixtures/') else c.read_resident(ROOT, source_relative)
+            if len(data) != row['bytes'] or c.sha(data) != row['sha256']:
+                raise ValueError(f'exact retained97 source fixture drift: {relative}')
+            target = self.root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.link(source, target)
+
+        for receipt_path in self.EVIDENCE_GENERATIONS:
+            source_root = ROOT / Path(receipt_path).parent
+            if not source_root.is_dir() or source_root.is_symlink():
+                raise ValueError(f'retained evidence directory missing or unsafe: {source_root}')
+            for directory, names, files in os.walk(source_root, followlinks=False):
+                source_dir = Path(directory)
+                if source_dir.is_symlink() or any((source_dir / name).is_symlink() for name in names):
+                    raise ValueError(f'retained evidence directory contains symlink: {source_dir}')
+                relative_dir = source_dir.relative_to(ROOT)
+                target_dir = self.root / relative_dir
+                target_dir.mkdir(parents=True, exist_ok=True)
+                for name in files:
+                    source = source_dir / name
+                    if source.is_symlink() or not stat.S_ISREG(source.lstat().st_mode):
+                        raise ValueError(f'retained evidence contains nonregular file: {source}')
+                    target = target_dir / name
+                    if target.exists():
+                        raise ValueError(f'duplicate retained97 fixture path: {target}')
+                    os.link(source, target)
+
 
 class CurrentConsumers(unittest.TestCase):
     def test_actual_exact_generation_and_honest_scope(self):
         v = c.qualify(ROOT)
-        if v['schema'] == 'null-choir-exact-current-art-consumers-v0097-v1':
-            self.assertEqual(v['status'], 'ACTUAL_CURRENT97_ORDINARY_THREAT_CONTEXTS_OBSERVED')
-            self.assertEqual(len(v['native_observation']['frames']),214)
-            self.assertEqual(v['scope'],c.SCOPE97)
-            self.assertEqual(len(v['historical_native_observation']['jobs']),22)
-            self.assertIs(v['historical96_reuse']['current97_observation_claimed'],False)
-        elif v['schema'] == 'null-choir-exact-current-art-consumers-v0096-v1':
-            jobs = v['native_observation']['jobs']
-            self.assertEqual({r['id'] for r in jobs}, set(c.EXPECTED96_JOBS))
-            self.assertEqual(len(jobs), 22)
-            self.assertTrue(all(r['frames'] for r in jobs))
-            for key in ['new_three_pose_pistol_ABA_qualification', 'new_body_fullmatrix_or_555_qualification',
-                        'new_gate_opening_or_fullview_qualification', 'new_art_grade_or_final_visual_acceptance',
-                        'earned_combat_or_performance_or_package_qualification']:
-                self.assertIs(v['scope'][key], False)
-        else:
-            self.assertEqual(v['native_observation']['frame_count'], 8)
-            self.assertEqual(v['historical_native_observation']['frame_count'], 48)
-            self.assertIs(v['scope']['old94_wall_rendering_reused_as_current95'], False)
-            self.assertEqual([r['chapter'] for r in v['native_observation']['chapters']], list(range(8)))
-            self.assertTrue(all(len(r['frames']) == 1 and r['strict_supervision'] == 'PASS'
-                                for r in v['native_observation']['chapters']))
-            for key in ['new_three_pose_pistol_ABA_qualification', 'new_body_fullmatrix_or_555_qualification',
-                        'new_gate_opening_or_fullview_qualification', 'new_art_grade_or_final_visual_acceptance',
-                        'earned_combat_or_performance_or_package_qualification']:
-                self.assertIs(v['scope'][key], False)
-            self.assertIn('idle only', v['scope']['pistol_pose_observed'])
-            self.assertIn('visual correction', v['scope']['occlusion_limits'])
+        self.assertEqual(v['schema'], 'null-choir-exact-current-art-consumers-v0099-v1')
+        self.assertEqual(v['status'], 'CAPTURED_PENDING_INDEPENDENT_REVIEW')
+        self.assertTrue(c.qualified99_generation99(v))
+        self.assertEqual(v['native_observation']['build_iteration'], 99)
+        self.assertEqual(v['native_observation']['resolution'], [640, 360])
+        runs = v['native_observation']['runs']
+        self.assertEqual([row['id'] for row in runs], list(c.REQUIRED99_PRODUCERS))
+        self.assertEqual([len(row['frames']) for row in runs], [214, 112])
+        self.assertEqual(sum(len(row['frames']) for row in runs), 326)
+        self.assertEqual(v['scope'], c.SCOPE99_RECEIPT)
+        self.assertIs(v['scope']['intake_machinery_feature_acceptance'], False)
+        self.assertIs(v['scope']['p02_p03_feature_acceptance'], False)
+        self.assertIs(v['scope']['human_input_or_listening'], False)
 
     def test_foreign_current_consumer_asset_and_import_refuse(self):
         c.qualify(ROOT) # A refused baseline cannot prove a foreign-source negative.
@@ -60,16 +148,17 @@ class CurrentConsumers(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'drift'): c.qualify(ROOT)
 
     def test_missing_or_rehashed_current_receipt_refuses(self):
+        c.qualify(ROOT)  # The negative cases must start from the accepted current99 baseline.
         read = c.read_resident
-        doc = json.loads(read(ROOT, c.RECEIPT95))
+        doc = json.loads(read(ROOT, c.RECEIPT99))
         for change in ['missing', 'source', 'frame', 'scope']:
             value = copy.deepcopy(doc)
-            if change == 'source': value['current_source_overrides']['game/scripts/wall_architecture.gd']['sha256'] = '0' * 64
-            elif change == 'frame': value['native_observation']['chapters'][0]['frames'].pop()
-            elif change == 'scope': value['scope']['new_three_pose_pistol_ABA_qualification'] = True
+            if change == 'source': value['source_contract']['sha256'] = '0' * 64
+            elif change == 'frame': value['native_observation']['runs'][0]['frames'].pop()
+            elif change == 'scope': value['scope']['p02_p03_feature_acceptance'] = True
             data = json.dumps(value).encode()
             def altered(root, relative):
-                if relative != c.RECEIPT95: return read(root, relative)
+                if relative != c.RECEIPT99: return read(root, relative)
                 if change == 'missing': raise FileNotFoundError('missing current receipt')
                 return data
             with self.subTest(change=change), patch.object(c, 'read_resident', side_effect=altered):
@@ -77,35 +166,56 @@ class CurrentConsumers(unittest.TestCase):
 
     def test_historical_sources_are_explicit_snapshots_not_current_hash_swaps(self):
         v = c.qualify(ROOT)
-        if v['schema'] in ('null-choir-exact-current-art-consumers-v0096-v1',
-                           'null-choir-exact-current-art-consumers-v0097-v1'):
-            # Current qualification already verified the immutable94 parent;
-            # historical-source semantics belong to that exact retained record.
-            v = c.pinned_receipt(ROOT, c.RECEIPT, c.RECEIPT_SHA)
+        self.assertEqual(v['schema'], 'null-choir-exact-current-art-consumers-v0099-v1')
+        histories = v['historical_consumer_sources']
+        self.assertEqual(set(histories), set(c.REQUIRED99_CONSUMER_SOURCES))
+        for relative, bindings in histories.items():
+            self.assertTrue(bindings)
+            for binding in bindings:
+                row = binding['snapshot']
+                raw = c.record(ROOT, row)
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), row['sha256'])
+                self.assertEqual(c.qualified99_historical_source(v, relative, row['sha256']), row)
+        with self.assertRaises(ValueError): c.qualified99_historical_source(v, 'game/scripts/foreign.gd', '0' * 64)
+        with self.assertRaises(ValueError): c.qualified99_historical_source(v, 'game/scripts/main.gd', '0' * 64)
+
+    def test_historical94_source_rows_remain_explicit_and_byte_bound(self):
+        v = c.pinned_receipt(ROOT, c.RECEIPT, c.RECEIPT_SHA)
+        self.assertEqual(v['schema'], 'null-choir-exact-current-art-consumers-v0094-v1')
+        self.assertEqual(set(v['historical_sources']), {'game/scripts/main.gd', 'game/scripts/hud.gd',
+                                                        'game/scripts/enemy.gd', 'game/scripts/level.gd'})
         for relative, row in v['historical_sources'].items():
-            old = c.historical(ROOT, relative, row['sha256'])
-            self.assertEqual(hashlib.sha256(old).hexdigest(), row['sha256'])
-            self.assertNotEqual(old, (ROOT / relative).read_bytes())
             self.assertTrue(row['path'].startswith('source/art/consumer-qualification-v0094/provenance/'))
-        with self.assertRaises(ValueError): c.historical(ROOT, 'game/scripts/main.gd', '0' * 64)
-        with self.assertRaises(ValueError): c.historical(ROOT, 'game/scripts/foreign.gd', '0' * 64)
+            self.assertEqual(c.sha(c.record(ROOT, row)), row['sha256'])
+
+    def test_historical94_snapshot_tamper_refuses(self):
+        receipt = c.pinned_receipt(ROOT, c.RECEIPT, c.RECEIPT_SHA)
+        row = receipt['historical_sources']['game/scripts/hud.gd']
+        read = c.read_resident
+        with patch.object(c, 'read_resident', side_effect=lambda r,p: read(r,p) + (b'changed' if p == row['path'] else b'')):
+            with self.assertRaisesRegex(ValueError, 'drift'):
+                c.record(ROOT, row)
 
     def test_historical_snapshot_tamper_refuses(self):
         read = c.read_resident
-        target = 'source/art/consumer-qualification-v0094/provenance/hud-before-v0094.gd'
+        v = c.qualify(ROOT)
+        binding = v['historical_consumer_sources']['game/scripts/level.gd'][0]
+        row = binding['snapshot']
+        target = row['path']
         with patch.object(c, 'read_resident', side_effect=lambda r,p: read(r,p) + (b'changed' if p == target else b'')):
-            with self.assertRaisesRegex(ValueError, 'drift'): c.qualify(ROOT)
+            with self.assertRaisesRegex(ValueError, 'drift'): c.record(ROOT, row)
 
     def test_no_follow_before_read_without_leaving_synthetic_symlinks(self):
         with patch.object(Path, 'is_symlink', return_value=True), patch.object(Path, 'read_bytes') as read:
             with self.assertRaisesRegex(ValueError, 'symlink'): c.read_resident(ROOT, c.RECEIPT)
             read.assert_not_called()
 
-    def test_parent94_is_immutable_and_missing_or_changed_parent_refuses(self):
-        raw = (ROOT / c.RECEIPT).read_bytes()
-        self.assertEqual(c.sha(raw), c.RECEIPT_SHA)
+    def test_current99_parent97_is_immutable_and_changed_parent_refuses(self):
+        c.qualify(ROOT)  # Do not let an earlier unpin make the parent negative vacuous.
+        raw = c.read_resident(ROOT, c.RECEIPT97)
+        self.assertEqual(c.sha(raw), c.RECEIPT97_SHA)
         read = c.read_resident
-        with patch.object(c, 'read_resident', side_effect=lambda r,p: read(r,p)+b'changed' if p==c.RECEIPT else read(r,p)):
+        with patch.object(c, 'read_resident', side_effect=lambda r,p: read(r,p)+b'changed' if p==c.RECEIPT97 else read(r,p)):
             with self.assertRaises(ValueError): c.qualify(ROOT)
 
     def test95_override_and_export_only_bridge_remain_narrow(self):
@@ -117,7 +227,10 @@ class CurrentConsumers(unittest.TestCase):
         self.assertTrue(all(r['display_label_actual']=='Null Choir v0.095' and r['display_label_visible'] is True for r in v['native_observation']['chapters']))
 
     def test_public_receipt_has_no_private_paths_or_quality_numbers(self):
-        text = (ROOT / c.RECEIPT).read_text().lower() + (ROOT / c.RECEIPT95).read_text().lower()
+        text = ''.join((ROOT / path).read_text().lower()
+                       for path in (c.RECEIPT, c.RECEIPT95, c.SOURCE99, c.RECEIPT99))
+        # Public music authoring script name is not a private review score.
+        text = text.replace('"tools/build_red_door_score.py"', '')
         for token in ['/users/', '/private/', '/tmp/', '/home/', 'argv', 'home=', 'rating', 'rubric', 'score']:
             self.assertNotIn(token, text)
 
@@ -149,7 +262,7 @@ class ArtCIDependencyContract(unittest.TestCase):
             self.assertIn(flag,workflow)
         self.assertIn("assert PIL.__version__ == '12.2.0'",workflow)
         self.assertIn('      - .github/requirements-art-ci.txt',workflow)
-        self.assertEqual((ROOT/'tools/art_consumer_compatibility.py').read_text().count('from PIL import Image'),4)
+        self.assertEqual((ROOT/'tools/art_consumer_compatibility.py').read_text().count('from PIL import Image'),6)
         self.assertEqual((ROOT/'source/art/consumer-qualification-v0096/provenance/later22_producer.py').read_text().count('from PIL import Image'),1)
         self.assertIn("python: ['3.12', '3.14']",workflow)
         self.assertIn('    timeout-minutes: 12',workflow)
@@ -163,7 +276,20 @@ class ArtCIDependencyContract(unittest.TestCase):
         for forbidden in ['deploy-pages','upload-pages-artifact','pages: write','id-token: write']:
             self.assertNotIn(forbidden,site)
         checks=[line.strip() for line in workflow.splitlines() if line.strip().startswith('python -B tests/')]
-        self.assertEqual(checks,['python -B tests/test_ossuary_buttress.py', 'python -B tests/test_art.py', 'python -B tests/test_actor_body_art_ledger.py', 'python -B tests/test_main_body_selftest_contract.py', 'python -B tests/test_build_iterations.py', 'python -B tests/test_macos_archive_identity.py', 'python -B tests/test_macos_import.py', 'python -B tests/test_macos_recorded_audio.py', 'python -B tests/test_seal_guardians.py', 'python -B tests/test_seal_guardian_save_contract.py', 'python -B tests/test_seal_guardian_fixture_contract.py', 'python -B tests/test_wall_architecture.py', 'python -B tests/test_floor_wall_contact_contract.py', 'python -B tests/test_terrain_legacy_fixture_contract.py', 'python -B tests/test_art_consumer_compatibility.py', 'python -B tests/test_actor_raw_metadata_privacy.py', 'python -B tests/test_worker_regions.py', 'python -B tests/test_weapon_raster_ledger.py', 'python -B tests/test_rivet_forward_art_ledger.py', 'python -B tests/test_threshold_art_ledger.py', 'python -B tests/test_title_theme.py'])
+        self.assertEqual(checks,['python -B tests/test_ossuary_buttress.py', 'python -B tests/test_art.py',
+            'python -B tests/test_intake_chapter_runtime.py', 'python -B tests/test_actor_body_art_ledger.py',
+            'python -B tests/test_main_body_selftest_contract.py', 'python -B tests/test_build_iterations.py',
+            'python -B tests/test_macos_archive_identity.py', 'python -B tests/test_macos_import.py',
+            'python -B tests/test_macos_recorded_audio.py', 'python -B tests/test_seal_guardians.py',
+            'python -B tests/test_seal_guardian_save_contract.py', 'python -B tests/test_seal_guardian_fixture_contract.py',
+            'python -B tests/test_wall_architecture.py', 'python -B tests/test_floor_wall_contact_contract.py',
+            'python -B tests/test_terrain_legacy_fixture_contract.py',
+            'python -B tests/test_art_consumer_compatibility.py',
+            'python -B tests/test_art_consumer_compatibility_v0098.py',
+            'python -B tests/test_art_consumer_compatibility_v0099.py',
+            'python -B tests/test_actor_raw_metadata_privacy.py', 'python -B tests/test_worker_regions.py',
+            'python -B tests/test_weapon_raster_ledger.py', 'python -B tests/test_rivet_forward_art_ledger.py',
+            'python -B tests/test_threshold_art_ledger.py', 'python -B tests/test_title_theme.py'])
 
 
 
@@ -231,17 +357,29 @@ class Derivation(unittest.TestCase):
    c.verifier_main_derivation96(ROOT,PIN['observed_main'],VerifierDerivationReader(c.read_resident(ROOT,'game/scripts/main.gd')))
 
 
-class Source97Scaffolding(unittest.TestCase):
- """Static binding and strict historical reuse; NOT current97 native acceptance."""
+class _Historical97TestCase(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  super().setUpClass()
+  cls._historical97_project=_Historical97Project()
+  cls.historical97_root=cls._historical97_project.root
+ @classmethod
+ def tearDownClass(cls):
+  cls._historical97_project.close()
+  super().tearDownClass()
+
+
+class Source97Scaffolding(_Historical97TestCase):
+ """Exact retained97 source/provenance fixture; not a current98 qualification."""
  def test_exact_static_inventory_and_scope(self):
-  value=c.validate_source97(ROOT)
+  value=c.validate_source97(self.historical97_root)
   self.assertEqual(set(value['current_sources']),c.REQUIRED97_SOURCES)
   self.assertEqual(len(value['current_art_resources']),262)
   self.assertEqual(set(value['historical96_snapshots']),c.HISTORICAL96_PATHS97)
   self.assertIs(value['scope']['new_native_observation'],False)
   self.assertIs(value['scope']['qualification'],False)
  def test_source_import_and_historical_mutation_refuse_before_receipt(self):
-  source=c.validate_source97(ROOT);read=c.read_resident
+  source=c.validate_source97(self.historical97_root);read=c.read_resident
   targets=['game/scripts/enemy_motion.gd','game/scripts/enemy_telegraph.gd',
            'game/scripts/player.gd','game/scripts/main.gd',
            'game/assets/art/weapons/native-v5/rivet_pistol.png',
@@ -249,25 +387,25 @@ class Source97Scaffolding(unittest.TestCase):
            source['historical96_snapshots']['game/scripts/player.gd']['snapshot']['path']]
   for target in targets:
    with self.subTest(target=target),patch.object(c,'read_resident',side_effect=lambda r,p:read(r,p)+(b'foreign' if p==target else b'')):
-    with self.assertRaisesRegex(ValueError,'drift'):c.validate_source97(ROOT)
+    with self.assertRaisesRegex(ValueError,'drift'):c.validate_source97(self.historical97_root)
  def test_source_contract_rehash_or_receipt_pin_alone_cannot_qualify(self):
-  read=c.read_resident;raw=read(ROOT,c.SOURCE97)
+  read=c.read_resident;raw=read(self.historical97_root,c.SOURCE97)
   with patch.object(c,'read_resident',side_effect=lambda r,p:raw+b' ' if p==c.SOURCE97 else read(r,p)):
-   with self.assertRaisesRegex(ValueError,'receipt'):c.validate_source97(ROOT)
+   with self.assertRaisesRegex(ValueError,'receipt'):c.validate_source97(self.historical97_root)
   if c.RECEIPT97_SHA is None:
-   with self.assertRaisesRegex(ValueError,'remains unpinned'):c.qualify97(ROOT)
+   with self.assertRaisesRegex(ValueError,'remains unpinned'):c.qualify97(self.historical97_root)
    with patch.object(c,'RECEIPT97_SHA','0'*64),self.assertRaises((ValueError,FileNotFoundError)):
-    c.qualify97(ROOT)
+    c.qualify97(self.historical97_root)
  def test_historical_view_only_exact_rows_and_root(self):
-  value=c.validate_source97(ROOT);view=c._historical96_reader97(ROOT,value)
+  value=c.validate_source97(self.historical97_root);view=c._historical96_reader97(self.historical97_root,value)
   for relative,binding in value['historical96_snapshots'].items():
-   old=view.record(ROOT,binding['observed96'])
+   old=view.record(self.historical97_root,binding['observed96'])
    self.assertEqual(c.sha(old),binding['snapshot']['sha256'])
-   with self.assertRaisesRegex(ValueError,'record drift'):view.record(ROOT,dict(binding['observed96'],sha256='0'*64))
-  with self.assertRaisesRegex(ValueError,'root drift'):view.read_resident(ROOT/'foreign','game/scripts/player.gd')
-  self.assertEqual(view.read_resident(ROOT,'game/scripts/enemy_motion.gd'),c.read_resident(ROOT,'game/scripts/enemy_motion.gd'))
+   with self.assertRaisesRegex(ValueError,'record drift'):view.record(self.historical97_root,dict(binding['observed96'],sha256='0'*64))
+  with self.assertRaisesRegex(ValueError,'root drift'):view.read_resident(self.historical97_root/'foreign','game/scripts/player.gd')
+  self.assertEqual(view.read_resident(self.historical97_root,'game/scripts/enemy_motion.gd'),c.read_resident(self.historical97_root,'game/scripts/enemy_motion.gd'))
  def test_full_retained96_evidence_is_explicitly_historical(self):
-  result=c.validate_historical96_reuse97(ROOT)
+  result=c.validate_historical96_reuse97(self.historical97_root)
   self.assertEqual(result['status'],'HISTORICAL96_REVALIDATED_NOT_CURRENT97')
   self.assertIs(result['current97_observation_claimed'],False)
   old=result['qualification']
@@ -276,28 +414,34 @@ class Source97Scaffolding(unittest.TestCase):
   self.assertEqual(sum(len(j['frames']) for j in old['native_observation']['jobs']),244)
   self.assertFalse(c.qualified97_generation97(old))
  def test_public97_contract_has_no_private_paths_or_quality_numbers(self):
-  raw=c.read_resident(ROOT,c.SOURCE97).decode().lower()
+  raw=c.read_resident(self.historical97_root,c.SOURCE97).decode().lower()
   for token in ['/users/','/private/','/tmp/','/home/','argv','home=','rating','rubric','score']:
    self.assertNotIn(token,raw)
 
 
-class Current97Joins(unittest.TestCase):
- """Exact retained technical evidence and refusals; no engine/visual grading."""
+class Current97Joins(_Historical97TestCase):
+ """Exact retained97 technical evidence in its own sparse source view; no grading."""
+ def test_parent94_is_immutable_in_historical96_reuse(self):
+  raw=c.read_resident(self.historical97_root,c.RECEIPT)
+  self.assertEqual(c.sha(raw),c.RECEIPT_SHA)
+  read=c.read_resident
+  with patch.object(c,'read_resident',side_effect=lambda r,p:read(r,p)+b'changed' if p==c.RECEIPT else read(r,p)):
+   with self.assertRaisesRegex(ValueError,'receipt'):c.validate_historical96_reuse97(self.historical97_root)
  def test_actual_portable_join_and_historical_Player_binding(self):
-  value=c.qualify97(ROOT)
+  value=c.qualify97(self.historical97_root)
   self.assertTrue(c.qualified97_generation97(value))
   self.assertFalse(c.qualified96_generation96(value))
   self.assertEqual(value['scope'],c.SCOPE97)
-  current=c.read_resident(ROOT,'game/scripts/player.gd')
+  current=c.read_resident(self.historical97_root,'game/scripts/player.gd')
   # Reuse the completed strict result only at downstream boundaries.
   with patch.object(c,'qualify',return_value=value):
-   old=c.qualified_player_consumption96(ROOT,current)
+   old=c.qualified_player_consumption96(self.historical97_root,current)
    self.assertEqual(c.sha(old),c.PLAYER_V5_HISTORICAL['sha256'])
    with self.assertRaisesRegex(ValueError,'Supplied Player'):
     c.qualified_player_consumption96(ROOT,current+b'foreign')
   self.assertNotEqual(old,current)
  def test_missing_changed_or_self_rehashed97_receipt_refuses(self):
-  raw=c.read_resident(ROOT,c.RECEIPT97);read=c.read_resident
+  raw=c.read_resident(self.historical97_root,c.RECEIPT97);read=c.read_resident
   for mode in ('missing','source','frame','scope'):
    value=json.loads(raw)
    if mode=='source':value['current_sources']['game/scripts/enemy_motion.gd']['sha256']='0'*64
@@ -309,9 +453,9 @@ class Current97Joins(unittest.TestCase):
     if mode=='missing':raise FileNotFoundError('missing97 receipt')
     return changed
    with self.subTest(mode=mode),patch.object(c,'read_resident',side_effect=altered):
-    with self.assertRaises((ValueError,FileNotFoundError)):c.qualify97(ROOT)
+    with self.assertRaises((ValueError,FileNotFoundError)):c.qualify97(self.historical97_root)
  def test_unknown_missing_partial_report_and_native_identity_refuse(self):
-  receipt=c.pinned_receipt(ROOT,c.RECEIPT97,c.RECEIPT97_SHA);contract=c.validate_source97(ROOT)
+  receipt=c.pinned_receipt(self.historical97_root,c.RECEIPT97,c.RECEIPT97_SHA);contract=c.validate_source97(self.historical97_root)
   read=c._public97_json
   for mode in ('unknown_frame','missing_frame','partial','native'):
    def altered(root,row):
@@ -323,22 +467,22 @@ class Current97Joins(unittest.TestCase):
     if row==c.PUBLIC97_BINDINGS['native_identity'] and mode=='native':value['rendering_driver']='foreign'
     return value
    with self.subTest(mode=mode),patch.object(c,'_public97_json',side_effect=altered):
-    with self.assertRaises(ValueError):c.validate_capture_context_join97(ROOT,receipt,contract)
+    with self.assertRaises(ValueError):c.validate_capture_context_join97(self.historical97_root,receipt,contract)
  def test_frame_producer_trace_and_memo_replay_tamper_refuse(self):
   # Warm a real completed audit, then alter actual read bytes underneath it.
-  value=c.qualify97(ROOT);read=Path.read_bytes
-  targets=[ROOT/value['native_observation']['frames'][0]['path'],
-           ROOT/value['native_observation']['supplement']['frames'][0]['path'],
-           ROOT/c.PUBLIC97_BINDINGS['producer']['path'],
-           ROOT/c.PUBLIC97_SUPPLEMENT_BINDINGS['producer']['path'],
-           ROOT/c.PUBLIC97_BINDINGS['trace']['path'],
-           ROOT/'game/scripts/enemy_motion.gd',
-           ROOT/'game/assets/art/weapons/painted-v3/impact_tool.png']
+  value=c.qualify97(self.historical97_root);read=Path.read_bytes
+  targets=[self.historical97_root/value['native_observation']['frames'][0]['path'],
+           self.historical97_root/value['native_observation']['supplement']['frames'][0]['path'],
+           self.historical97_root/c.PUBLIC97_BINDINGS['producer']['path'],
+           self.historical97_root/c.PUBLIC97_SUPPLEMENT_BINDINGS['producer']['path'],
+           self.historical97_root/c.PUBLIC97_BINDINGS['trace']['path'],
+           self.historical97_root/'game/scripts/enemy_motion.gd',
+           self.historical97_root/'game/assets/art/weapons/painted-v3/impact_tool.png']
   for target in targets:
-   with self.subTest(target=str(target.relative_to(ROOT))),patch.object(Path,'read_bytes',lambda path:read(path)+(b'foreign' if path==target else b'')):
-    with self.assertRaises(ValueError):c.qualify97(ROOT)
+   with self.subTest(target=str(target.relative_to(self.historical97_root))),patch.object(Path,'read_bytes',lambda path:read(path)+(b'foreign' if path==target else b'')):
+    with self.assertRaises(ValueError):c.qualify97(self.historical97_root)
  def test_threshold_dispatch_is_explicit97_and_exact_source_only(self):
-  value=c.qualify97(ROOT)
+  value=c.qualify97(self.historical97_root)
   spec=importlib.util.spec_from_file_location('threshold97',ROOT/'tools/threshold_art_ledger.py')
   threshold=importlib.util.module_from_spec(spec);spec.loader.exec_module(threshold)
   compat={'qualify':lambda root:value,'record':c.record,
@@ -346,29 +490,29 @@ class Current97Joins(unittest.TestCase):
           'qualified97_generation97':c.qualified97_generation97}
   with patch.object(threshold,'_current_consumer_compatibility',return_value=compat):
    for relative in ('game/scripts/main.gd','game/scripts/level.gd'):
-    current=c.read_resident(ROOT,relative);row=value['historical_sources'][relative]
-    old=threshold._qualified96_threshold_source(ROOT,relative,current,row['sha256'])
+    current=c.read_resident(self.historical97_root,relative);row=value['historical_sources'][relative]
+    old=threshold._qualified96_threshold_source(self.historical97_root,relative,current,row['sha256'])
     self.assertEqual(c.sha(old),row['sha256'])
     with self.assertRaisesRegex(ValueError,'Supplied threshold'):
-     threshold._qualified96_threshold_source(ROOT,relative,current+b'foreign',row['sha256'])
+     threshold._qualified96_threshold_source(self.historical97_root,relative,current+b'foreign',row['sha256'])
  def test_unknown_source_directory_member_refuses_even_after_memo(self):
-  c.qualify97(ROOT)
+  c.qualify97(self.historical97_root)
   glob=Path.glob
   def extra(path,pattern):
    rows=list(glob(path,pattern))
-   if path==ROOT/'game/scripts' and pattern=='*.gd':rows.append(path/'foreign.gd')
+   if path==self.historical97_root/'game/scripts' and pattern=='*.gd':rows.append(path/'foreign.gd')
    return iter(rows)
   with patch.object(Path,'glob',extra),self.assertRaisesRegex(ValueError,'foreign source script'):
-   c.qualify97(ROOT)
+   c.qualify97(self.historical97_root)
  def test_receipt_and_public_metadata_privacy(self):
   paths=[c.RECEIPT97,*[row['path'] for key,row in c.PUBLIC97_BINDINGS.items() if key!='producer'],
          *[row['path'] for key,row in c.PUBLIC97_SUPPLEMENT_BINDINGS.items() if key not in ('producer','base_producer')]]
   for path in paths:
-   raw=c.read_resident(ROOT,path).decode().lower()
+   raw=c.read_resident(self.historical97_root,path).decode().lower()
    for token in ('/users/','/private/','/tmp/','/home/','argv','home=','rating','rubric','score'):
     self.assertNotIn(token,raw)
  def test_supplement_missing_unknown_UI_and_timing_controls_refuse(self):
-  receipt=c.pinned_receipt(ROOT,c.RECEIPT97,c.RECEIPT97_SHA);contract=c.validate_source97(ROOT)
+  receipt=c.pinned_receipt(self.historical97_root,c.RECEIPT97,c.RECEIPT97_SHA);contract=c.validate_source97(self.historical97_root)
   read=c._public97_json
   for mode in ('partial','unknown_frame','UI','timing'):
    def altered(root,row):
@@ -384,7 +528,7 @@ class Current97Joins(unittest.TestCase):
       event['batches'][1]['energy']=.65
     return value
    with self.subTest(mode=mode),patch.object(c,'_public97_json',side_effect=altered):
-    with self.assertRaises(ValueError):c.validate_supplement_join97(ROOT,receipt,contract)
+    with self.assertRaises(ValueError):c.validate_supplement_join97(self.historical97_root,receipt,contract)
 
 
 if __name__ == '__main__':

@@ -2,10 +2,12 @@ extends RefCounted
 
 const VERSION = 1
 const TERRAIN_VERSION = 2
+const CURRENT_VERSION = 3
 const SAVE_PATH = "user://campaign.json"
 const Layout = preload("res://scripts/level_data.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const EarnedSupplies = preload("res://scripts/earned_supplies.gd")
+const IntakeMachinery = preload("res://scripts/intake_machinery.gd")
 # These six existing actors acquire a NEW exit condition in this release. The
 # Nursery Warden and Choir Avatar were already mandatory and are never waived.
 const LEGACY_NEW_EXIT_WARDENS = {
@@ -43,6 +45,10 @@ var seal_drops: Array = []
 var legacy_exit_wardens: Array = []
 var level_load_error: String = ""
 var earned_supply: Dictionary = {}
+var intake_machinery: Dictionary = {}
+
+func _init() -> void:
+	intake_machinery = IntakeMachinery.fresh()
 
 func new_campaign(mode: int) -> void:
 	level_load_error = ""
@@ -66,6 +72,7 @@ func new_campaign(mode: int) -> void:
 	yaw = null
 	pitch = null
 	_reset_earned_supply()
+	intake_machinery = IntakeMachinery.fresh()
 	mark_checkpoint("entry", Vector3.ZERO)
 
 func damage(amount: int) -> void:
@@ -118,6 +125,7 @@ func complete_level() -> void:
 	yaw = null
 	pitch = null
 	_reset_earned_supply()
+	intake_machinery = IntakeMachinery.fresh()
 	mark_checkpoint("entry", Vector3.ZERO)
 
 func _reset_earned_supply() -> void:
@@ -137,7 +145,8 @@ func _resources() -> Dictionary:
 	var data = {"health": health, "armor": armor, "ammo": ammo.duplicate(),
 		"owned_weapons": owned_weapons.duplicate(), "weapon": weapon, "shot_sequence":shot_sequence.duplicate(), "repeater_heat":repeater_heat,
 		"keys": keys.duplicate(), "removed": removed.duplicate(), "seal_drops": seal_drops.duplicate(true), "legacy_exit_wardens": legacy_exit_wardens.duplicate(),
-		"checkpoint_id": checkpoint_id, "position": [position.x, position.y, position.z]}
+		"checkpoint_id": checkpoint_id, "position": [position.x, position.y, position.z],
+		"intake_machinery": IntakeMachinery.copy_valid(intake_machinery)}
 	if not earned_supply.is_empty(): data["earned_supply"] = earned_supply.duplicate(true)
 	if floor_revision > 0: data["floor_revision"] = floor_revision
 	if actors != null: data["actors"] = actors.duplicate(true)
@@ -147,18 +156,29 @@ func _resources() -> Dictionary:
 
 func to_dict() -> Dictionary:
 	var data = _resources()
-	data.merge({"version": TERRAIN_VERSION if floor_revision > 0 else VERSION, "difficulty": difficulty, "level_index": level_index,
+	data.merge({"version": CURRENT_VERSION, "difficulty": difficulty, "level_index": level_index,
 		"discoveries": discoveries.duplicate(), "explored": explored.duplicate(true), "checkpoint": checkpoint.duplicate(true),
 		"level_start": level_start.duplicate(true)})
 	return data
 
+func set_intake_machinery(value: Variant) -> bool:
+	if not IntakeMachinery.valid(value):
+		return false
+	var normalized: Dictionary = IntakeMachinery.copy_valid(value)
+	if level_index != 0 and normalized != IntakeMachinery.fresh():
+		return false
+	intake_machinery = normalized
+	return true
+
 func from_dict(data: Dictionary) -> bool:
 	level_load_error = ""
 	# Validate everything before changing live state. Saves are an untrusted boundary.
-	if not _integer(data.get("version"), VERSION, TERRAIN_VERSION) or not _integer(data.get("difficulty"), 0, 2):
+	if not _integer(data.get("version"), VERSION, CURRENT_VERSION) or not _integer(data.get("difficulty"), 0, 2):
 		return false
 	if not _integer(data.get("level_index"), 0, 8) or not _valid_resources(data):
 		return false
+	var schema: int = int(data.version)
+	var saved_level_index: int = int(data.level_index)
 	var cells = data.get("explored",[])
 	if not cells is Array or cells.size() > 4096: return false
 	var normalized: Array = []
@@ -176,6 +196,15 @@ func from_dict(data: Dictionary) -> bool:
 	var saved_start = data.get("level_start")
 	if not saved_start is Dictionary or not _valid_resources(saved_start):
 		return false
+	var source_snapshots: Array = [data,saved_checkpoint,saved_start]
+	if schema <= TERRAIN_VERSION:
+		# Only positively recognized pre-machinery codecs migrate. A field
+		# injected into one of those schemas is malformed, never inferred.
+		if source_snapshots.any(func(snapshot): return snapshot.has("intake_machinery")): return false
+	else:
+		for snapshot in source_snapshots:
+			if not IntakeMachinery.valid(snapshot.get("intake_machinery")): return false
+			if saved_level_index != 0 and IntakeMachinery.copy_valid(snapshot.intake_machinery) != IntakeMachinery.fresh(): return false
 	# Migration must never mutate the caller or its checkpoint dictionaries.
 	data = data.duplicate(true)
 	saved_checkpoint = data.checkpoint
@@ -184,17 +213,30 @@ func from_dict(data: Dictionary) -> bool:
 	for snapshot in snapshots:
 		if not snapshot.has("shot_sequence"): snapshot["shot_sequence"] = [0,0,0,0,0,0]
 		if not snapshot.has("repeater_heat"): snapshot["repeater_heat"] = 0.0
+		if schema <= TERRAIN_VERSION: snapshot["intake_machinery"] = IntakeMachinery.fresh()
 	var revision: int = 0
-	if int(data.version) == VERSION:
+	if schema == VERSION:
 		if snapshots.any(func(snapshot): return snapshot.has("floor_revision")): return false
-	else:
+	elif schema == TERRAIN_VERSION:
 		for snapshot in snapshots:
 			if not _integer(snapshot.get("floor_revision"),1,3): return false
 		revision = int(data.floor_revision)
-		if revision == 3 and int(data.level_index) != 5: return false
+		if revision == 3 and saved_level_index != 5: return false
 		if snapshots.any(func(snapshot): return int(snapshot.floor_revision) != revision): return false
+	else:
+		# Schema3 adds only the finite machine envelope. Existing terrain
+		# semantics remain unchanged for active chapters; completed campaigns
+		# have no current floor revision and must omit it from all three copies.
+		if saved_level_index == 8:
+			if snapshots.any(func(snapshot): return snapshot.has("floor_revision")): return false
+		else:
+			for snapshot in snapshots:
+				if not _integer(snapshot.get("floor_revision"),1,3): return false
+			revision = int(data.floor_revision)
+			if revision == 3 and saved_level_index != 5: return false
+			if snapshots.any(func(snapshot): return int(snapshot.floor_revision) != revision): return false
 	var layout = Layout.new()
-	if int(data.level_index) < 8 and not layout.load_level(int(data.level_index)):
+	if saved_level_index < 8 and not layout.load_level(saved_level_index):
 		level_load_error = layout.load_error
 		return false
 	var current_revision: int = layout.floor_revision()
@@ -235,7 +277,7 @@ func from_dict(data: Dictionary) -> bool:
 		snapshot["earned_supply"] = supplies
 	floor_revision = current_revision
 	difficulty = int(data.difficulty)
-	level_index = int(data.level_index)
+	level_index = saved_level_index
 	discoveries = clues.map(func(value): return int(value))
 	explored = normalized
 	checkpoint = _normalized_resources(saved_checkpoint)
@@ -266,6 +308,7 @@ func _normalized_resources(data: Dictionary) -> Dictionary:
 	var result = data.duplicate(true)
 	result["repeater_heat"] = float(data.get("repeater_heat",0.0))
 	result["shot_sequence"] = data.get("shot_sequence",[0,0,0,0,0,0]).duplicate()
+	result["intake_machinery"] = IntakeMachinery.copy_valid(data.get("intake_machinery"))
 	if result.has("floor_revision"): result.floor_revision = int(result.floor_revision)
 	var point = Vector3(data.position[0],data.position[1],data.position[2])
 	result.position = [point.x,point.y,point.z]
@@ -305,6 +348,7 @@ func _apply_resources(data: Dictionary) -> void:
 	seal_drops = data.get("seal_drops",[]).duplicate(true)
 	legacy_exit_wardens = data.get("legacy_exit_wardens",[]).duplicate()
 	earned_supply = data.get("earned_supply",{}).duplicate(true)
+	intake_machinery = IntakeMachinery.copy_valid(data.get("intake_machinery"))
 
 static func actor_specs(layout) -> Dictionary:
 	var specs = {}
@@ -559,6 +603,95 @@ func _strings(value: Variant, limit: int) -> bool:
 			return false
 	return _unique(value)
 
+func _is_supported_legacy_image(data: Variant) -> bool:
+	if not data is Dictionary or not _integer(data.get("version"),VERSION,TERRAIN_VERSION):
+		return false
+	var checkpoint_image: Variant = data.get("checkpoint")
+	var start_image: Variant = data.get("level_start")
+	if not checkpoint_image is Dictionary or not start_image is Dictionary:
+		return false
+	for snapshot in [data,checkpoint_image,start_image]:
+		if snapshot.has("intake_machinery"):
+			return false
+	# Preserve only a fully valid, positively recognized legacy save, not an
+	# arbitrary JSON file that happens to claim version1 or2.
+	var probe = get_script().new()
+	return probe.from_dict(data)
+
+func _backup_matches(backup_path: String, expected: PackedByteArray) -> bool:
+	var parent: DirAccess = DirAccess.open(backup_path.get_base_dir())
+	if parent == null or parent.is_link(backup_path.get_file()):
+		return false
+	var backup: DirAccess = DirAccess.open(backup_path)
+	if backup == null:
+		return false
+	backup.include_hidden = true
+	backup.include_navigational = false
+	if backup.list_dir_begin() != OK:
+		return false
+	var files: Array[String] = []
+	var directories: Array[String] = []
+	while true:
+		var entry: String = backup.get_next()
+		if entry.is_empty():
+			break
+		if backup.current_is_dir(): directories.append(entry)
+		else: files.append(entry)
+	backup.list_dir_end()
+	if files.size() != 1 or files[0] != "original.bytes" or not directories.is_empty() or backup.is_link("original.bytes"):
+		return false
+	var file: FileAccess = FileAccess.open(backup_path.path_join("original.bytes"),FileAccess.READ)
+	if file == null:
+		return false
+	var actual: PackedByteArray = file.get_buffer(file.get_length())
+	var valid: bool = file.get_error() == OK and actual == expected
+	file.close()
+	return valid
+
+func _preserve_legacy_save(path: String) -> Error:
+	var absolute: String = ProjectSettings.globalize_path(path)
+	var parent: DirAccess = DirAccess.open(absolute.get_base_dir())
+	if parent == null:
+		return DirAccess.get_open_error()
+	# A path alias could redirect reads or replacement outside the intended save.
+	if parent.is_link(absolute.get_file()):
+		return ERR_INVALID_DATA
+	if not FileAccess.file_exists(absolute):
+		return OK
+	var source: FileAccess = FileAccess.open(absolute,FileAccess.READ)
+	if source == null:
+		return FileAccess.get_open_error()
+	if source.get_length() > 1048576:
+		source.close()
+		return ERR_INVALID_DATA
+	var original: PackedByteArray = source.get_buffer(source.get_length())
+	var read_error: Error = source.get_error()
+	source.close()
+	if read_error != OK:
+		return read_error
+	var parser := JSON.new()
+	if parser.parse(original.get_string_from_utf8()) != OK or not _is_supported_legacy_image(parser.data):
+		return OK
+	var backup_path: String = absolute+".pre-intake-v3"
+	var backup_parent: DirAccess = DirAccess.open(backup_path.get_base_dir())
+	if backup_parent == null or backup_parent.is_link(backup_path.get_file()):
+		return ERR_ALREADY_EXISTS
+	var create_error: Error = DirAccess.make_dir_absolute(backup_path)
+	if create_error != OK:
+		if not DirAccess.dir_exists_absolute(backup_path) or not _backup_matches(backup_path,original):
+			return ERR_ALREADY_EXISTS
+		return OK
+	var backup_file: FileAccess = FileAccess.open(backup_path.path_join("original.bytes"),FileAccess.WRITE)
+	if backup_file == null:
+		return FileAccess.get_open_error()
+	backup_file.store_buffer(original)
+	backup_file.flush()
+	var write_error: Error = backup_file.get_error()
+	backup_file.close()
+	if write_error != OK or not _backup_matches(backup_path,original):
+		return write_error if write_error != OK else ERR_FILE_CANT_WRITE
+	return OK
+
 func save_progress(path: String = SAVE_PATH) -> Error:
 	var serialized = JSON.stringify(to_dict(),"",true,true)
 	if serialized.to_utf8_buffer().size() > 1048576: return ERR_INVALID_DATA
@@ -571,6 +704,9 @@ func save_progress(path: String = SAVE_PATH) -> Error:
 	file.close()
 	if error != OK:
 		return error
+	var preservation_error: Error = _preserve_legacy_save(path)
+	if preservation_error != OK:
+		return preservation_error
 	return DirAccess.rename_absolute(path + ".tmp", path)
 
 func load_progress(path: String = SAVE_PATH) -> bool:

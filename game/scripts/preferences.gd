@@ -70,6 +70,25 @@ func binding_text(action: String) -> String:
 			"axis": labels.append("Axis %d%s" % [binding.code,"+" if binding.sign > 0 else "−"])
 	return " / ".join(labels)
 
+func opening_binding_text(action: String) -> String:
+	# Present the real remaps without engine names such as "E - Physical"
+	# or implying every controller labels its bottom button "A".
+	var labels := PackedStringArray()
+	var faces := {JOY_BUTTON_A:"bottom",JOY_BUTTON_B:"right",JOY_BUTTON_X:"left",JOY_BUTTON_Y:"top"}
+	for binding in bindings[action]:
+		match binding.kind:
+			"key":
+				var event := _event(binding) as InputEventKey
+				event.keycode = event.physical_keycode
+				if DisplayServer.get_name() != "headless":
+					var layout_key := DisplayServer.keyboard_get_keycode_from_physical(event.physical_keycode)
+					if layout_key != KEY_NONE: event.keycode = layout_key
+				labels.append(event.as_text_keycode())
+			"mouse": labels.append("Mouse "+str(binding.code))
+			"joy": labels.append("Gamepad "+faces[binding.code] if faces.has(binding.code) else "Gamepad button "+str(binding.code))
+			"axis": labels.append("Gamepad axis %d%s" % [binding.code,"+" if binding.sign > 0 else "−"])
+	return " or ".join(labels)
+
 func _event(binding: Dictionary) -> InputEvent:
 	var event: InputEvent
 	match binding.kind:

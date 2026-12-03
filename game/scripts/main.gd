@@ -4,6 +4,8 @@ const BuildInfo = preload("res://scripts/build_info.gd")
 const SealGuardians = preload("res://scripts/seal_guardians.gd")
 const EarnedRuntime = preload("res://scripts/earned_supply_runtime.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const IntakeMachineryState = preload("res://scripts/intake_machinery.gd")
+const RedDoor = preload("res://scripts/red_door.gd")
 const Narrative = preload("res://scripts/narrative.gd")
 const Level = preload("res://scripts/level.gd")
 const Player = preload("res://scripts/player.gd")
@@ -19,6 +21,8 @@ var state = Campaign.new()
 var earned_runtime = EarnedRuntime.new()
 var earned_recovery_only: bool = false
 var playing: bool = false
+var red_door: Node3D
+var _red_door_mode: int = 0
 var loaded_positions: bool = false
 var placement_pending: bool = false
 var preferences = Preferences.new()
@@ -268,7 +272,56 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: quit_game()
-	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and (playing or placement_pending): pause_game()
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if is_instance_valid(red_door) and red_door.active: _pause_red_door()
+		elif playing or placement_pending: pause_game()
+
+func _start_red_door(mode: int) -> void:
+	if is_instance_valid(red_door) or is_instance_valid(level): return
+	_red_door_mode = mode
+	menu_scroll.hide()
+	hud.hide()
+	canvas.get_node("BuildVersion").hide()
+	message_time = 0
+	music.stop()
+	effects.stop()
+	red_door = RedDoor.new()
+	add_child(red_door)
+	red_door.configure(settings,preferences.opening_binding_text("interact"))
+	red_door.finished.connect(_finish_red_door.bind(red_door),CONNECT_DEFERRED)
+	red_door.pause_requested.connect(_pause_red_door)
+	get_tree().paused = false
+	_capture_game_mouse()
+
+func _clear_red_door() -> void:
+	if not is_instance_valid(red_door): return
+	red_door.set_active(false)
+	remove_child(red_door)
+	red_door.queue_free()
+	red_door = null
+	if is_instance_valid(hud): hud.show()
+	if is_instance_valid(canvas): canvas.get_node("BuildVersion").show()
+
+func _finish_red_door(opening: Node3D) -> void:
+	if not is_instance_valid(opening) or red_door != opening: return
+	_clear_red_door()
+	start_campaign(_red_door_mode)
+	if playing and _scene_level_index == 0:
+		notify("MARA / RADIO\nI got my leg loose. Open the Intake gate so I can get to the service lift.",10)
+
+func _pause_red_door() -> void:
+	if not is_instance_valid(red_door) or not red_door.active: return
+	red_door.set_active(false)
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_show_menu("RED DOOR / PAUSED",[["Resume",_resume_red_door],["Return to title",show_title]])
+
+func _resume_red_door() -> void:
+	if not is_instance_valid(red_door): return
+	menu_scroll.hide()
+	red_door.set_active(true)
+	get_tree().paused = false
+	_capture_game_mouse()
 
 func start_campaign(mode: int) -> void:
 	loaded_positions = false
@@ -337,6 +390,8 @@ func start_level() -> void:
 	hit_flash = 0
 	message = ("ELLIS MARR / RECOVERY TECHNICIAN\n" if state.level_index == 0 else "")+level.layout.data.mission
 	message_time = 7
+	if fresh_entry and state.level_index == 1:
+		notify("MARA / RADIO\nI made it to the lift. Someone on the radio just used your voice to order the Foundry to unseal its machine.",12)
 	if state.health <= 0:
 		show_recovery()
 		return
@@ -485,7 +540,6 @@ func _process(delta: float) -> void:
 	if playing and player != null:
 		_update_encounters()
 		if music != null: music.set_pressure(_combat_pressure())
-	hud.queue_redraw()
 
 func _update_encounters() -> void:
 	var cell = Vector2(player.position.x,player.position.z)/float(level.layout.data.cell_size)
@@ -686,11 +740,74 @@ func nearest_interaction() -> Dictionary:
 		if not hit.is_empty() and hit.collider != level.doors.get(spec.id): continue
 		nearest = spec
 		distance = d
+	var machine: Dictionary = _nearest_intake_machine_interaction(distance)
+	if not machine.is_empty(): return machine
 	return nearest
+
+func _nearest_intake_machine_interaction(max_distance: float = 4.5) -> Dictionary:
+	if not Engine.is_in_physics_frame() or not playing or state.level_index != 0 or _scene_level_index != 0:
+		return {}
+	if not is_instance_valid(level) or level.is_queued_for_deletion() or level.layout.data.get("id","") != "intake":
+		return {}
+	if not is_instance_valid(player) or not player._current_map(): return {}
+	var nearest: Dictionary = {}
+	var distance: float = minf(max_distance,2.8)
+	for id in IntakeMachineryState.IDS:
+		if not level.intake_machine_controls.has(id): continue
+		var control: Dictionary = level.intake_machine_controls[id]
+		var contact: Variant = control.get("contact")
+		if not is_instance_valid(contact) or not contact is Node3D or contact.is_queued_for_deletion(): continue
+		var location: Vector3 = contact.global_position
+		var d: float = player.global_position.distance_to(location)
+		if d >= distance: continue
+		if not _intake_service_side_accepts(location,control.outward,player.global_position): continue
+		var aim: Vector3 = location
+		var direction: Vector3 = -player.camera.global_basis.z
+		if direction.dot((aim-player.camera.global_position).normalized()) < 0.4: continue
+		var ray = PhysicsRayQueryParameters3D.create(player.camera.global_position,aim,1)
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
+		var current: String = str(state.intake_machinery.machines[id].mode)
+		var choices: Array = IntakeMachineryState.MODES[id]
+		var next_mode: String = choices[1] if current == choices[0] else choices[0]
+		nearest = {"id":id,"kind":"intake_machine","machine_id":id,"mode":current,"next_mode":next_mode,"contact":location}
+		distance = d
+	return nearest
+
+func _intake_service_side_accepts(contact: Vector3, outward: Vector3, actor_position: Vector3) -> bool:
+	# The service-facing cone is bound to the actual authored niche/valve face.
+	# This is not a tall opaque-hero collider claim; existing world geometry owns LOS.
+	var service_side: Vector3 = actor_position-contact
+	service_side.y = 0.0
+	return service_side.length_squared() >= 0.01 and service_side.normalized().dot(outward.normalized()) >= 0.55
+
+func _operate_intake_machine(id: String) -> bool:
+	if not Engine.is_in_physics_frame() or id not in IntakeMachineryState.IDS:
+		return false
+	var target: Dictionary = _nearest_intake_machine_interaction()
+	if target.is_empty() or target.get("id","") != id: return false
+	var previous: Dictionary = IntakeMachineryState.copy_valid(state.intake_machinery)
+	var next: Dictionary = IntakeMachineryState.toggle(previous,id)
+	if next.is_empty() or not state.set_intake_machinery(next): return false
+	if _save() != OK:
+		state.set_intake_machinery(previous)
+		level.present_intake_machinery(previous)
+		return false
+	if not level.present_intake_machinery(next,true):
+		# The loaded service contract is prevalidated at Level build. Preserve the
+		# just-saved state rather than inventing a second persistence transaction.
+		notify("MACHINE MEMORY SAVED; LOCAL PRESENTATION UNAVAILABLE",8)
+		return false
+	match id:
+		"skin_bell": notify("BELL PRESSURE DAMPED" if next.machines[id].mode == "damped" else "BELL PRESSURE RECOUPLED")
+		"siphon_heart": notify("RETURN SHUNTED TO LOAD" if next.machines[id].mode == "shunted" else "RETURN RECIRCULATED")
+	return true
 
 func interact() -> void:
 	var spec = nearest_interaction()
 	if spec.is_empty(): return
+	if spec.get("kind","") == "intake_machine":
+		_operate_intake_machine(str(spec.machine_id))
+		return
 	if spec.has("size"):
 		unlock_door(spec.id)
 		return
@@ -804,6 +921,7 @@ func save_and_title() -> void:
 	show_title()
 
 func show_title() -> void:
+	_clear_red_door()
 	if is_instance_valid(player): player.cancel_actions()
 	if hud != null: hud.survey.hide()
 	playing = false
@@ -958,7 +1076,7 @@ func _record_body(text: String) -> void:
 	menu.add_child(body)
 
 func show_difficulty() -> void:
-	_show_menu("RECOVERY PROTOCOL",[["Merciful",func(): start_campaign(0)],["Relentless",func(): start_campaign(1)],["Terminal",func(): start_campaign(2)],["Back",show_title]])
+	_show_menu("RECOVERY PROTOCOL",[["Merciful",func(): _start_red_door(0)],["Relentless",func(): _start_red_door(1)],["Terminal",func(): _start_red_door(2)],["Back",show_title]])
 	_show_chapter_intro(0)
 
 func _show_descent_intermission() -> void:
@@ -989,7 +1107,10 @@ func _show_descent_intermission() -> void:
 		illustration_toggle.add_theme_font_size_override("font_size", 12)
 		illustration_toggle.pressed.connect(_toggle_restored_illustration.bind(illustration_toggle, cleared_index))
 		menu.add_child(illustration_toggle)
-	_record_body("Depth %02d restored.\nFollow the gold route.\nYOU ARE HERE marks your next descent.\n\nWorld illustration, not a floor plan." % state.level_index)
+	var dispatch := "Depth %02d restored.\nFollow the gold route.\nYOU ARE HERE marks your next descent.\n\nWorld illustration, not a floor plan." % state.level_index
+	if state.level_index == 1:
+		dispatch = "MARA / EMERGENCY CHANNEL\nI worked my leg loose. Once you opened the gate, I made it to the service lift. I’m in the lift now.\n\nSomeone on the radio used your voice to order the Foundry crew to unseal its machine. The call came from below us. Get to the Foundry before they open it."
+	_record_body(dispatch)
 	menu.get_child(menu.get_child_count()-1).custom_minimum_size.y = 96
 
 func _toggle_restored_illustration(button: Button, cleared_index: int) -> void:
@@ -1024,15 +1145,21 @@ func _show_chapter_intro(index: int) -> void:
 	if not new_campaign_choice and not earned_transition: return
 	if menu.get_meta("chapter_intro",-1) == index: return
 	menu.set_meta("chapter_intro",index)
-	_record_body("%02d / 08 — %s\nFind both seals, then the exit. Explore for optional records.\nChapter illustration, not a floor plan." % [index+1,preload("res://scripts/descent_map.gd").LEVEL_NAMES[index]])
+	var briefing := "Find both seals, then the exit. Explore for optional records."
+	if new_campaign_choice: briefing = "Choose a difficulty. Your shift begins at the service lift."
+	_record_body("%02d / 08 — %s\n%s\nChapter illustration, not a floor plan." % [index+1,preload("res://scripts/descent_map.gd").LEVEL_NAMES[index],briefing])
 	menu.get_child(menu.get_child_count()-1).custom_minimum_size.y = 96
 	hud.queue_redraw()
 
 func show_settings() -> void:
 	_show_menu("SETTINGS",[])
-	for option in [["head_bob","Head bob"],["camera_shake","Camera shake"],["reduced_damage_flashes","Reduced damage flashes"],["sound_test_reduced_motion","Sound test: reduced motion"],["invert_y","Invert Y"],["auto_aim","Classic auto-aim"]]:
+	for option in [["head_bob","Head bob",""],["camera_shake","Camera shake",""],
+		["reduced_damage_flashes","Reduced damage flashes","Reduces flash intensity and keeps Intake lamp flicker and machinery motion steady."],
+		["sound_test_reduced_motion","Reduced motion","Keeps Intake lamp flicker and Intake machinery steady; also reduces motion in the Sound test."],
+		["invert_y","Invert Y",""],["auto_aim","Classic auto-aim",""]]:
 		var button = CheckButton.new()
 		button.text = option[1]
+		button.tooltip_text = option[2]
 		button.button_pressed = settings[option[0]]
 		button.toggled.connect(func(value):
 			settings[option[0]] = value
@@ -1551,6 +1678,20 @@ func _verify_registered_weapon(weapon: int, checks: Dictionary, key: String) -> 
 	for name in owned_checks: checks[key+"_"+name]=owned_checks[name]
 	return checks[key+"_pickup"] and checks[key+"_finite_ammo_conservation"] and checks[key+"_typed_snapshot"] and ResourceLoader.exists("res://assets/art/weapons/"+Player.WEAPONS[weapon].asset+".png")
 
+static func _export_indexed_wall_surface_is_complete(arrays: Array, expected_corners: int) -> bool:
+	# Rendering indices enumerate triangle corners; the vertex attributes now
+	# contain only the distinct corners with the same normal and UV.
+	if arrays.size() != Mesh.ARRAY_MAX or expected_corners <= 0 or expected_corners%3 != 0: return false
+	if not arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array or not arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array or not arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array or not arrays[Mesh.ARRAY_INDEX] is PackedInt32Array: return false
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if vertices.is_empty() or normals.size()!=vertices.size() or uvs.size()!=vertices.size() or indices.size()!=expected_corners: return false
+	for index in indices:
+		if index < 0 or index >= vertices.size(): return false
+	return true
+
 func _export_wall_architecture_checks() -> Dictionary:
 	# Source-profile presence/ownership check, not a new wall-art or physics grade.
 	# Existing wall-native contracts own detailed winding/contact qualification.
@@ -1605,7 +1746,7 @@ func _export_wall_architecture_checks() -> Dictionary:
 				var arrays: Array = mesh.mesh.surface_get_arrays(0)
 				var bounds: AABB = mesh.mesh.get_aabb()
 				var wanted: AABB = chunk.bounds[index]
-				if arrays[Mesh.ARRAY_VERTEX].size()!=chunk.counts[index] or arrays[Mesh.ARRAY_NORMAL].size()!=chunk.counts[index] or arrays[Mesh.ARRAY_TEX_UV].size()!=chunk.counts[index] or not bounds.position.is_equal_approx(wanted.position) or not bounds.size.is_equal_approx(wanted.size) or mesh.material_override.cull_mode!=BaseMaterial3D.CULL_BACK or mesh.material_override.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED: draw_valid=false
+				if not _export_indexed_wall_surface_is_complete(arrays,chunk.counts[index]) or not bounds.position.is_equal_approx(wanted.position) or not bounds.size.is_equal_approx(wanted.size) or mesh.material_override.cull_mode!=BaseMaterial3D.CULL_BACK or mesh.material_override.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED: draw_valid=false
 		var expected_faces: int = int(chunk.counts[0])+int(chunk.counts[1])+int(chunk.counts[2])
 		if root.collision_layer!=1 or colliders.size()!=1:
 			collision_valid=false
@@ -1626,6 +1767,8 @@ func _export_art_checks() -> Dictionary:
 	for node in level.get_children():
 		if node.scene_file_path.get_extension() != "glb": continue
 		var art = node.scene_file_path.get_file().get_basename()
+		if art == "intake_heart_frame_v2" and _export_intake_siphon_heart_alias_is_valid(node):
+			art = "siphon_heart"
 		var parts = [node]+node.find_children("*","MeshInstance3D",true,false)
 		var meshes = parts.filter(func(part): return part is MeshInstance3D)
 		if meshes.any(func(part): return part.mesh != null and part.mesh.get_surface_count() > 0):
@@ -1675,7 +1818,44 @@ func _export_art_checks() -> Dictionary:
 	checks["earned_marker_negative_controls"] = _export_earned_negative_controls()
 	for art in expected_art:
 		checks["art_"+art] = models.get(art,0) == expected_art[art] if art.begins_with("marker_") else models.get(art,0) >= expected_art[art]
+	if str(level.layout.data.get("id","")) == "intake":
+		# A different GLB whose basename happens to be the logical ID must not
+		# satisfy the dedicated Intake frame-and-service contract.
+		var heart_hero: Node = level.get_node_or_null("siphon_heart")
+		checks["art_siphon_heart"] = bool(checks.get("art_siphon_heart",false)) and _export_intake_siphon_heart_alias_is_valid(heart_hero)
 	return checks
+
+func _export_intake_siphon_heart_alias_is_valid(hero: Node) -> bool:
+	# This narrowly-scoped alias exists only because the Intake frame payload
+	# intentionally keeps the logical hero ID while the service remains a child.
+	if not is_instance_valid(level) or not is_instance_valid(hero) or not hero is Node3D: return false
+	if str(level.layout.data.get("id","")) != "intake": return false
+	if hero.name != "siphon_heart" or hero.scene_file_path != Level.INTAKE_HEART_FRAME_SCENE: return false
+	var service: Variant = level.intake_machine_services.get("siphon_heart")
+	if not service is Dictionary or service.get("id","") != "siphon_heart" or service.get("hero") != hero: return false
+	var assembly: Variant = service.get("assembly")
+	if not assembly is Node3D or not is_instance_valid(assembly): return false
+	if assembly.get_parent() != hero or assembly.scene_file_path != Level.INTAKE_SERVICE_SCENES.get("siphon_heart",""): return false
+	var source_root: Variant = service.get("source_root")
+	var roles: Variant = service.get("roles")
+	if not source_root is Node3D or not is_instance_valid(source_root) or not roles is Dictionary: return false
+	if source_root.name != "HeartServiceRoot": return false
+	if source_root != assembly:
+		if assembly.get_child_count() != 1 or source_root.get_parent() != assembly or not level._intake_identity_transform(assembly): return false
+	if not level._intake_service_root_transform_is_valid("siphon_heart",source_root): return false
+	for part in roles.values():
+		if not part is Node3D or not is_instance_valid(part): return false
+	if not level._intake_service_hierarchy_is_valid("siphon_heart",source_root,roles): return false
+	var core: Variant = roles.get("anatomy_core")
+	if not core is MeshInstance3D or not is_instance_valid(core) or core != source_root.find_child("HeartAnatomyCore",true,false): return false
+	var core_mesh: Mesh = core.mesh
+	if core_mesh == null or not is_instance_valid(core_mesh) or core_mesh.get_surface_count() < 1: return false
+	for surface in range(core_mesh.get_surface_count()):
+		var arrays: Array = core_mesh.surface_get_arrays(surface)
+		if arrays.size() <= Mesh.ARRAY_VERTEX: return false
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if vertices.is_empty(): return false
+	return true
 
 func _export_title_audio_checks() -> Dictionary:
 	var checks = {
@@ -1683,6 +1863,20 @@ func _export_title_audio_checks() -> Dictionary:
 		"title_transport": music.player.playing and music.player.has_stream_playback() and not music.player.stream_paused}
 	checks["title_decoded_pcm"] = await ExportAudio.decoded_pcm(get_tree(), music.player)
 	return checks
+
+func _export_red_door_checks() -> Dictionary:
+	var before: Dictionary = state.to_dict()
+	_start_red_door(1)
+	var result := {"red_door_asset":false,"red_door_playback":false,"red_door_decoded_pcm":false,"red_door_neutral":false}
+	if is_instance_valid(red_door):
+		var art: Node3D = red_door.bay_art
+		var track: AudioStreamPlayer = red_door.score
+		result.red_door_asset = is_instance_valid(art) and art.scene_file_path == RedDoor.BAY_ART_PATH and not art.find_children("*","MeshInstance3D",true,false).is_empty()
+		result.red_door_playback = is_instance_valid(track) and track.bus == &"Music" and track.stream is AudioStreamOggVorbis and track.stream.loop and track.playing and track.has_stream_playback()
+		if result.red_door_playback: result.red_door_decoded_pcm = await ExportAudio.decoded_pcm(get_tree(),track)
+	show_title()
+	result.red_door_neutral = not is_instance_valid(red_door) and level == null and state.to_dict() == before and not FileAccess.file_exists(progress_path)
+	return result
 
 func _verify_export() -> void:
 	var validation_home = OS.get_environment("HOME")
@@ -1700,6 +1894,7 @@ func _verify_export() -> void:
 		"notices": FileAccess.get_file_as_string("res://licenses/Godot-Third-Party.txt").contains(Engine.get_license_text()),
 		"midi_sources": ExportAudio.retained_sources_present()}
 	checks.merge(await _export_title_audio_checks())
+	checks.merge(await _export_red_door_checks())
 	start_campaign(1)
 	checks["start"] = playing and enemies.size() == 23 and music.player.stream is AudioStreamMP3
 	checks["campaign_recordings"] = music.level_tracks.size() == 8
@@ -1838,6 +2033,7 @@ func _verify_export() -> void:
 	if export_failed:
 		get_tree().quit(1)
 		return
+	print("PASS packaged Red Door editable-derived geometry, isolated story start and decoded original score")
 	print("PASS packaged title Ogg resource/transport/decoded PCM; audible-loop approval pending")
 	print("PASS packaged title, start, fire, pause, checkpoint restoration, Foundry and Processional scene/art/recorded PCM, scattergun/caster flight, retained MIDI sources and notices")
 	print("PASS packaged full8 scenes/art/recorded PCM: intake,foundry,processional,reliquary,nursery,ossuary,inversion,heart")

@@ -147,13 +147,18 @@ func _scale(spec: Array) -> Vector3:
 	return _v(spec[4]) if spec.size()>4 else Vector3.ONE
 
 func _material_ok(part: MeshInstance3D, expected: Material=null) -> bool:
-	if part.material_override!=null or part.material_overlay!=null or part.mesh==null or part.mesh.get_surface_count()!=1: return false
-	if part.get_surface_override_material(0)!=null or part.transparency>0.0 or part.layers!=1: return false
-	if not is_zero_approx(part.visibility_range_begin) or not is_zero_approx(part.visibility_range_end): return false
+	var material := _station_surface(part,expected)
+	return material!=null and _station_finish_ok(material)
+
+func _station_surface(part: MeshInstance3D, expected: Material=null) -> BaseMaterial3D:
+	if part.material_override!=null or part.material_overlay!=null or part.mesh==null or part.mesh.get_surface_count()!=1: return null
+	if part.get_surface_override_material(0)!=null or part.transparency>0.0 or part.layers!=1: return null
+	if not is_zero_approx(part.visibility_range_begin) or not is_zero_approx(part.visibility_range_end): return null
 	var material: Material=part.mesh.surface_get_material(0)
-	if expected!=null and material!=expected: return false
-	if not material is BaseMaterial3D: return false
-	var painted := material as BaseMaterial3D
+	if expected!=null and material!=expected: return null
+	return material as BaseMaterial3D
+
+func _station_finish_ok(painted: BaseMaterial3D) -> bool:
 	if painted.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or not painted.albedo_color.is_equal_approx(Color.WHITE): return false
 	if painted.shading_mode!=BaseMaterial3D.SHADING_MODE_UNSHADED or not painted.vertex_color_use_as_albedo or painted.vertex_color_is_srgb or painted.emission_enabled: return false
 	# glTF source uses untransformed UV1, LINEAR + CLAMP, no alternate/detail/parallax route.
@@ -290,6 +295,10 @@ func validate_station(id: String, deep: bool=true) -> bool:
 	if nodes.size()!=binding.specs.size() or nodes.size()!=row.nodes.size(): return false
 	var ratio: float=float(row.remaining)/float(row.capacity)
 	if row.capacity<=0 or row.remaining<0 or row.remaining>row.capacity: return false
+	# Imported parts share a few native material resources. Recheck each part's
+	# binding/overrides, but validate resource-level shader properties once per
+	# synchronous scan. Nothing survives to the next prompt or heal check.
+	var checked_finishes: Dictionary = {}
 	for name in binding.specs:
 		if not nodes.has(name) or nodes[name]!=row.nodes.get(name): return false
 		var part: Node3D=nodes[name];var pin: Array=binding.specs[name]
@@ -303,7 +312,13 @@ func validate_station(id: String, deep: bool=true) -> bool:
 			continue
 		if not part is MeshInstance3D: return false
 		var mesh_part := part as MeshInstance3D
-		if mesh_part.mesh!=binding.meshes[name] or not _material_ok(mesh_part,binding.materials[name]): return false
+		if mesh_part.mesh!=binding.meshes[name]: return false
+		var finish := _station_surface(mesh_part,binding.materials[name])
+		if finish==null: return false
+		var finish_id: int = finish.get_instance_id()
+		if not checked_finishes.has(finish_id):
+			if not _station_finish_ok(finish): return false
+			checked_finishes[finish_id]=true
 		if name=="StockVolume":
 			if mesh_part.visible!=(row.remaining>0): return false
 		elif not mesh_part.is_visible_in_tree(): return false
@@ -331,9 +346,23 @@ func use_target(id: String) -> MeshInstance3D:
 	if not validate_station(id,false): return null
 	return _level.healing_stations[id].nodes.DialFace
 
+# Preflight only. This never authorizes healing or a visible prompt.
+# Use the private bound root and immutable authored anchor to reject distant
+# machines without walking their complete imported node/material hierarchy.
+func candidate_world_point(id: String) -> Vector3:
+	if not is_instance_valid(_level) or not _roots.has(id): return Vector3.INF
+	var root: Node3D = _roots[id]
+	if not is_instance_valid(root) or root.get_parent()!=_level or root.is_queued_for_deletion(): return Vector3.INF
+	var family: String = _placements[id].family
+	return root.to_global(_position(_families[family].specs.UseTarget))
+
+# Only for a caller which just validated this station on the same stack.
+func bound_world_point(id: String) -> Vector3:
+	return _level.healing_stations[id].nodes.UseTarget.global_position
+
 func station_world_point(id: String) -> Vector3:
 	if not validate_station(id,false): return Vector3.INF
-	return _level.healing_stations[id].nodes.UseTarget.global_position
+	return bound_world_point(id)
 
 func root_point(id: String) -> Vector3:
 	return _roots[id].position if _roots.has(id) and is_instance_valid(_roots[id]) else Vector3.INF

@@ -36,6 +36,14 @@ func expect(ok: bool, message: String) -> bool:
 func release_actions() -> void:
 	for action in MOVEMENT:
 		if InputMap.has_action(action): Input.action_release(action)
+func motion_observation(id: String, phase: String, player, target: Vector3, segment_ticks: int, previous_position: Variant = null) -> void:
+	var offset := Vector2(target.x-player.position.x,target.z-player.position.z)
+	var motion := Vector2(player.velocity.x,player.velocity.z)
+	var axes := Vector2(Input.get_axis("move_left","move_right"),Input.get_axis("move_back","move_forward"))
+	var displacement: Variant = null
+	if previous_position is Vector3:
+		displacement = [player.position.x-previous_position.x,player.position.z-previous_position.z]
+	print("INTAKE_GALLERY_MOTION ",JSON.stringify({"case":id,"phase":phase,"segment_ticks":segment_ticks,"position":str(player.position),"target":str(target),"velocity":str(player.velocity),"input_axes":[axes.x,axes.y],"xz_displacement":displacement,"goal_gap":offset.length(),"horizontal_speed":motion.length(),"grounded":player.is_on_floor()}))
 func finish() -> void:
 	release_actions()
 	if is_instance_valid(host):
@@ -144,23 +152,41 @@ func traverse(id: String, cells: Array) -> bool:
 	for index in range(1,cells.size()):
 		var target: Vector3 = host.level.layout.world_position(cells[index])
 		var segment_ticks: int = 0
-		while Vector2(player.position.x-target.x,player.position.z-target.z).length() > 0.18:
+		var first_entry := false
+		var settled_frames := 0
+		var near_target_samples := 0
+		while settled_frames < 4:
 			if segment_ticks >= 720 or total_ticks >= 12000:
 				progress_snapshot(id,player,target,segment_ticks)
 				expect(false,id+": finite real-capsule route budget")
 				return false
-			var offset: Vector3 = target-player.position
-			var distance = Vector2(offset.x,offset.z).length()
-			var desired = atan2(-offset.x,-offset.z)
-			player.look(Vector2(wrapf(player.rotation.y-desired,-PI,PI),0))
-			# get_vector uses the production InputMap deadzone. Keep the
-			# slow approach strength above it instead of stalling at its edge.
-			var approach_strength = minf(1.0,InputMap.action_get_deadzone("move_forward")+0.15)
-			Input.action_press("move_forward",minf(1.0,maxf(approach_strength,distance*0.7)))
+			var offset := Vector2(target.x-player.position.x,target.z-player.position.z)
+			var motion := Vector2(player.velocity.x,player.velocity.z)
+			var previous_position: Vector3 = player.position
+			# Input-only proportional/velocity braking for the actual momentum model.
+			# Current Player reads get_axis, not deadzone-remapped get_vector: no
+			# minimum forward strength or slow-walk modifier is appropriate here.
+			# Steering against residual motion also brakes sideways drift at turns.
+			var command: Vector2 = (offset*0.35-motion*0.12).limit_length(1.0)
+			release_actions()
+			if command.length() > 0.0001:
+				var desired := atan2(-command.x,-command.y)
+				player.look(Vector2(wrapf(player.rotation.y-desired,-PI,PI),0))
+				Input.action_press("move_forward",command.length())
 			await physics_frame
 			segment_ticks += 1
 			ticks += 1
 			total_ticks += 1
+			var target_gap := Vector2(player.position.x-target.x,player.position.z-target.z).length()
+			if target_gap <= 0.35 and near_target_samples < 40:
+				near_target_samples += 1
+				motion_observation(id,"near_target:"+str(index),player,target,segment_ticks,previous_position)
+			if not first_entry and target_gap <= 0.18:
+				first_entry = true
+				motion_observation(id,"first_entry:"+str(index),player,target,segment_ticks,previous_position)
+			# Reported velocity includes native slope-contact response. The route
+			# contract is actual position/support, then the unchanged released coast.
+			settled_frames = settled_frames+1 if target_gap <= 0.18 and player.is_on_floor() else 0
 			if id == "bell_bridge:forward" and segment_ticks % 120 == 0: progress_snapshot(id,player,target,segment_ticks)
 			if player.is_on_floor(): grounded += 1
 			if not expect(player.position.is_finite() and host.state.health == initial_health,id+": finite live player, no fall/death"):
@@ -171,12 +197,18 @@ func traverse(id: String, cells: Array) -> bool:
 			max_height = maxf(max_height,player.position.y)
 			if not expect(gap >= -0.10 and gap <= 0.75,id+": capsule stays supported by real ramp/landing, not a fall shortcut"):
 				return false
+		motion_observation(id,"input_settled:"+str(index),player,target,segment_ticks)
 		release_actions()
-	# Let ordinary braking settle; do not force velocity or snap/position.
+	# Observe the original20 released-input frames AFTER input-only settling.
+	# No velocity/momentum reset, teleport, snapping or production speed change.
+	var final: Vector3 = host.level.layout.world_position(cells.back())
 	for tick in range(20):
+		if not expect(total_ticks < 12000,id+": finite released-input observation budget"): return false
+		var previous_position: Vector3 = player.position
 		await physics_frame
 		total_ticks += 1
-	var final: Vector3 = host.level.layout.world_position(cells.back())
+		motion_observation(id,"released_coast:"+str(tick+1),player,final,ticks,previous_position)
+		if not expect(player.position.is_finite() and host.state.health == initial_health,id+": finite healthy released-input coast"): return false
 	var final_gap = Vector2(player.position.x-final.x,player.position.z-final.z).length()
 	var ok = expect(final_gap < 0.4 and player.is_on_floor(),id+": original final goal reached and grounded")
 	ok = expect(ticks > 0 and grounded >= ticks*0.90,id+": sustained native floor contact") and ok

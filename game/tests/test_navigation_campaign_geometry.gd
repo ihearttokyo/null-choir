@@ -9,6 +9,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 class Host extends Node:
 	var level
 	var state = Campaign.new()
+	var settings: Dictionary = {}
 var failures := 0
 func _initialize() -> void: call_deferred("run")
 func expect(condition: bool, detail: String) -> void:

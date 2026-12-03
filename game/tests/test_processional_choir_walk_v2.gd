@@ -30,6 +30,8 @@ func _initialize() -> void:
 		var state = Campaign.new()
 		state.new_campaign(1)
 		state.level_index = 2
+		state._reset_earned_supply()
+		state.mark_checkpoint("entry",state.position)
 		var document = state.to_dict()
 		var resources: Dictionary = document.checkpoint.duplicate(true)
 		resources.merge({"health":73,"armor":41,"ammo":[0,37,5,0,0,0],"owned_weapons":[0,1,2],"weapon":2,"keys":[],"removed":[],"actors":[],"checkpoint_id":"entry"},true)
@@ -49,6 +51,8 @@ func _initialize() -> void:
 		document.version = 1 if revision == 0 else 2
 		document.checkpoint = resources.duplicate(true)
 		document.level_start = resources.duplicate(true)
+		# The historical fixture is reconstructed from a current image.
+		for snapshot in [document,document.checkpoint,document.level_start]: snapshot.erase("intake_machinery")
 		var before = document.duplicate(true)
 		var accepted: bool = state.from_dict(document)
 		expect(accepted,"Production migration accepts floor "+str(revision)+" to2")

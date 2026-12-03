@@ -88,6 +88,15 @@ def pinned_receipt(root, path, expected):
 
 
 def qualify(root):
+    # Never route a changed generation through a predecessor's pinned receipt.
+    raw_build = read_resident(root, 'game/scripts/build_info.gd').decode('utf-8')
+    generations = re.findall(r'(?m)^const BUILD_ITERATION\s*=\s*([0-9]+)\s*$', raw_build)
+    if len(generations) != 1 or generations[0] not in {'94', '95', '96', '97', '98', '99'}:
+        raise ValueError('Unsupported or malformed art-consumer build generation')
+    if generations[0] == '99':
+        return qualify99(root)
+    if generations[0] == '98':
+        return qualify98(root)
     parent = pinned_receipt(root, RECEIPT, RECEIPT_SHA)
     value = parent
     # The hard pin binds every field, frame inventory, scope limitation and raw
@@ -1068,8 +1077,9 @@ def qualified_player_consumption96(root, supplied):
     until Root finalizes them. Historical bytes establish no gameplay equivalence.
     """
     value = qualify(root)
-    _require(qualified96_generation96(value) or qualified97_generation97(value),
-             'Fully qualified actual96/97 Player consumption required')
+    _require(qualified96_generation96(value) or qualified97_generation97(value)
+             or qualified98_generation98(value) or qualified99_generation99(value),
+             'Fully qualified actual96/97/98/99 Player consumption required')
     row = value.get('current_sources', {}).get('game/scripts/player.gd')
     _require(type(row) is dict and row.get('path') == 'game/scripts/player.gd',
              'Final96 receipt must bind the current Player source')
@@ -1744,6 +1754,1064 @@ def qualify96(root, base=None):
         store.pop(next(iter(store)))
     store[key] = {'observed': observed, 'value': copy.deepcopy(value)}
     return value
+
+
+# Additive v0.098 current-consumer scaffold. Unlike the static v0.097 receipt,
+# this generation may change sources and therefore requires fresh native output
+# for each declared consumer scope. Final source/receipt pins intentionally stay
+# unset until art and production sources freeze; no synthetic fixture can qualify.
+PREFIX98 = 'source/art/consumer-qualification-v0098/'
+SOURCE98 = PREFIX98 + 'source-contract.json'
+SOURCE98_SHA = None
+RECEIPT98 = PREFIX98 + 'current-consumers.json'
+RECEIPT98_SHA = None
+REQUIRED98_PRODUCERS = ('visibility', 'supplement')
+REQUIRED98_CONSUMER_SOURCES = ('game/scripts/main.gd', 'game/scripts/level.gd')
+REQUIRED98_CAPTURE_SUPPORT_SOURCES = ('game/tests/wall_clock_wait.gd',)
+REQUIRED98_RUNTIME_SCRIPT_ADDITIONS = frozenset({
+    'game/scripts/app_frame_trace.gd',
+    'game/scripts/conduit_post_import.gd',
+    'game/scripts/descent_chart.gd',
+    'game/scripts/descent_map.gd',
+    'game/scripts/intake_machinery.gd',
+    'game/scripts/intake_practicals.gd',
+})
+REQUIRED98_RUNTIME_SCRIPTS = frozenset(
+    {path for path in REQUIRED97_SOURCES
+     if path.startswith('game/scripts/') and path.endswith('.gd')}
+    | REQUIRED98_RUNTIME_SCRIPT_ADDITIONS)
+SCOPE98_SOURCE = {
+    'historical97_pixels_are_current98': False,
+    'new_native_observation': False,
+    'p02_p03_feature_acceptance': False,
+    'qualification': False,
+}
+SCOPE98_RECEIPT = {
+    'arranged_current98_actor_contexts_observed': True,
+    'earned_combat_or_performance_or_package_qualification': False,
+    'evidence_is_execution_authentication': False,
+    'full_authored_loop_traversal': False,
+    'historical97_frames_or_pixels_are_current98': False,
+    'human_input_or_listening': False,
+    'intake_machinery_feature_acceptance': False,
+    'native8K_or_editable_master_qualification': False,
+    'p02_p03_feature_acceptance': False,
+    'sustained_performance_or_FPS': False,
+}
+
+
+def _strict_same98(value, expected):
+    if type(value) is not type(expected):
+        return False
+    if type(expected) is dict:
+        return (value.keys() == expected.keys()
+                and all(_strict_same98(value[key], item) for key, item in expected.items()))
+    if type(expected) is list:
+        return len(value) == len(expected) and all(
+            _strict_same98(a, b) for a, b in zip(value, expected))
+    return value == expected
+
+
+def _valid_hash98(value):
+    return type(value) is str and re.fullmatch(r'[0-9a-f]{64}', value) is not None
+
+
+def _validate_row98(row, path):
+    if (type(path) is not str or type(row) is not dict or set(row) != {'path', 'bytes', 'sha256'}
+            or row.get('path') != path or type(row.get('bytes')) is not int
+            or row['bytes'] <= 0 or not _valid_hash98(row.get('sha256'))
+            or Path(path).is_absolute() or '..' in Path(path).parts):
+        raise ValueError('Malformed exact v098 dependency row: ' + str(path))
+    return row
+
+
+def _record_source98_inventory(root, row):
+    """Read exact art lineage from source/art or an explicitly listed tools file."""
+    _validate_row98(row, row.get('path') if type(row) is dict else None)
+    if not row['path'].startswith('tools/'):
+        return record(root, row)
+    exact_root = Path(root).absolute()
+    path = exact_root / row['path']
+    if any(parent.is_symlink() for parent in (path, *path.parents)):
+        raise ValueError('No symlink art-authoring source: ' + row['path'])
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or getattr(info, 'st_flags', 0) & 0x40000000:
+        raise ValueError('Regular resident art-authoring source only: ' + row['path'])
+    data = path.read_bytes()
+    if len(data) != row['bytes'] or sha(data) != row['sha256']:
+        raise ValueError('Exact v098 art-authoring tool drift: ' + row['path'])
+    _observe96(exact_root, row['path'], data)
+    return data
+
+
+def _rows97_from_receipt98(receipt):
+    if (type(receipt) is not dict
+            or receipt.get('schema') != 'null-choir-exact-current-art-consumers-v0097-v1'
+            or receipt.get('status') != 'ACTUAL_CURRENT97_ORDINARY_THREAT_CONTEXTS_OBSERVED'):
+        raise ValueError('Exact pinned current97 predecessor receipt required')
+    rows = {}
+    for group in ('current_sources', 'current_art_resources', 'current_weapon_art_resources',
+                  'unchanged_runtime_assets'):
+        values = receipt.get(group)
+        if type(values) is not dict:
+            raise ValueError('Malformed current97 predecessor inventory: ' + group)
+        for path, row in values.items():
+            _validate_row98(row, path)
+            if path in rows and not _strict_same98(rows[path], row):
+                raise ValueError('Conflicting current97 predecessor dependency: ' + path)
+            rows[path] = row
+    return rows
+
+
+def _history_sources97_for98(parent_receipt, parent_contract):
+    """Exact retained Main/Level inputs available to downstream source bridges."""
+    predecessor = _rows97_from_receipt98(parent_receipt)
+    if type(parent_contract) is not dict:
+        raise ValueError('Pinned current97 source contract required')
+    snapshots = parent_contract.get('historical96_snapshots')
+    if type(snapshots) is not dict:
+        raise ValueError('Pinned current97 historical snapshot contract required')
+    expected = {}
+    for path in REQUIRED98_CONSUMER_SOURCES:
+        current = predecessor.get(path)
+        if current is None:
+            raise ValueError('Current97 consumer predecessor missing: ' + path)
+        rows = [{'origin': 'v097_current', 'origin_row': current,
+                 'snapshot': {'path': PREFIX98 + 'provenance/historical97/' + path.removeprefix('game/'),
+                              'bytes': current['bytes'], 'sha256': current['sha256']}}]
+        old = snapshots.get(path)
+        if old is not None:
+            if (type(old) is not dict or set(old) != {'observed96', 'snapshot'}
+                    or type(old.get('observed96')) is not dict
+                    or type(old.get('snapshot')) is not dict
+                    or old['observed96'].get('path') != path):
+                raise ValueError('Malformed retained96 source predecessor for ' + path)
+            _validate_row98(old['snapshot'], old['snapshot'].get('path'))
+            rows.append({'origin': 'v097_historical96', 'origin_row': old['snapshot'],
+                         'snapshot': old['snapshot']})
+        expected[path] = rows
+    return expected
+
+
+def validate_source98_document(root, contract, parent_receipt, parent_contract, parent_row):
+    """Pure schema/lineage check for the unpinned source contract scaffold."""
+    keys = {'schema', 'status', 'parent_qualification', 'current_sources',
+            'current_art_resources', 'source_art_inventory', 'changed_dependencies',
+            'unchanged_historical_scopes', 'historical_consumer_sources',
+            'native_producers', 'required_native_scopes', 'scope'}
+    if (type(contract) is not dict or set(contract) != keys
+            or contract.get('schema') != 'null-choir-v098-source-bound-current-consumers-v1'
+            or contract.get('status') != 'SOURCE_BOUND_PENDING_CURRENT98_CAPTURE'
+            or not _strict_same98(contract.get('scope'), SCOPE98_SOURCE)):
+        raise ValueError('Exact pending v098 source-contract schema/scope required')
+    _validate_row98(parent_row, RECEIPT97)
+    if (parent_row['sha256'] != RECEIPT97_SHA
+            or not _strict_same98(contract.get('parent_qualification'), parent_row)):
+        raise ValueError('Exact immutable v097 parent binding required')
+    previous = _rows97_from_receipt98(parent_receipt)
+    current_sources = contract.get('current_sources')
+    current_art = contract.get('current_art_resources')
+    source_art = contract.get('source_art_inventory')
+    changed = contract.get('changed_dependencies')
+    unchanged = contract.get('unchanged_historical_scopes')
+    if any(type(group) is not dict or not group for group in
+           (current_sources, current_art, source_art, changed)) or type(unchanged) is not dict:
+        raise ValueError('Complete v098 source/art/dependency inventories required')
+    if set(current_sources) & set(current_art):
+        raise ValueError('Overlapping v098 source and runtime-art inventories')
+    if not set(REQUIRED98_CONSUMER_SOURCES) <= set(current_sources):
+        raise ValueError('Current98 threshold/Main/Level consumers must be source-bound')
+    if not set(REQUIRED98_CAPTURE_SUPPORT_SOURCES) <= set(current_sources):
+        raise ValueError('Current98 native producer support sources must be source-bound')
+    script_rows = {path for path in current_sources
+                   if path.startswith('game/scripts/') and path.endswith('.gd')}
+    scripts_dir = Path(root) / 'game/scripts'
+    if scripts_dir.is_symlink() or any(path.is_symlink() for path in scripts_dir.glob('*.gd')):
+        raise ValueError('No symlink production runtime script membership')
+    observed_scripts = {path.relative_to(Path(root)).as_posix()
+                        for path in scripts_dir.glob('*.gd') if path.is_file()}
+    if script_rows != REQUIRED98_RUNTIME_SCRIPTS or observed_scripts != REQUIRED98_RUNTIME_SCRIPTS:
+        raise ValueError('Exact admitted current98 production runtime script membership required')
+    omitted_prior = set(previous) - (set(current_sources) | set(current_art))
+    if omitted_prior:
+        raise ValueError('Missing inherited v097 runtime dependency from current98 inventory: '
+                         + sorted(omitted_prior)[0])
+    for path, row in current_sources.items():
+        if type(path) is not str or not path.startswith('game/'):
+            raise ValueError('Current v098 source must be a game path: ' + str(path))
+        _validate_row98(row, path)
+    for path, row in current_art.items():
+        if type(path) is not str or not path.startswith('game/assets/art/'):
+            raise ValueError('Current v098 runtime art must be under game/assets/art: ' + str(path))
+        _validate_row98(row, path)
+    for path, row in source_art.items():
+        if (type(path) is not str or not path.startswith(('source/art/', 'tools/'))
+                or path.startswith(PREFIX98)):
+            raise ValueError('v098 art-source/authoring-tool inventory path is out of scope: ' + str(path))
+        _validate_row98(row, path)
+    runtime = {**current_sources, **current_art}
+    if set(changed) | set(unchanged) != set(runtime) or set(changed) & set(unchanged):
+        raise ValueError('Changed and declared unchanged dependencies must partition the exact runtime inventory')
+    for path, row in changed.items():
+        _validate_row98(row, path)
+        if not _strict_same98(row, runtime[path]):
+            raise ValueError('Changed dependency row differs from current v098 inventory: ' + path)
+        old = previous.get(path)
+        if old is not None and _strict_same98(old, row):
+            raise ValueError('Byte-identical predecessor dependency cannot be labeled changed: ' + path)
+    for path, binding in unchanged.items():
+        _validate_row98(runtime[path], path)
+        if (type(binding) is not dict or set(binding) != {'row', 'v097_row', 'scope'}
+                or not _strict_same98(binding.get('row'), runtime[path])
+                or not _strict_same98(binding.get('v097_row'), previous.get(path))
+                or not _strict_same98(binding.get('row'), binding.get('v097_row'))
+                or type(binding.get('scope')) is not str
+                or re.fullmatch(r'[a-z][a-z0-9_.:-]{0,95}', binding['scope']) is None):
+            raise ValueError('Declared historical reuse must be byte-identical to v097: ' + path)
+    histories = contract.get('historical_consumer_sources')
+    expected_histories = _history_sources97_for98(parent_receipt, parent_contract)
+    if not _strict_same98(histories, expected_histories):
+        raise ValueError('Historical Main/Level source bridge must enumerate exact retained v097 inputs')
+    producers = contract.get('native_producers')
+    if type(producers) is not dict or set(producers) != set(REQUIRED98_PRODUCERS):
+        raise ValueError('Both distinct v098 visibility producer sources required')
+    for name, row in producers.items():
+        path = f'game/tests/qualify_v0098_visibility{("_supplement" if name == "supplement" else "")}.gd'
+        _validate_row98(row, path)
+        if not _strict_same98(current_sources.get(path), row):
+            raise ValueError('v098 producer must be present in exact current-source inventory: ' + name)
+    scopes = contract.get('required_native_scopes')
+    if type(scopes) is not dict or set(scopes) != set(REQUIRED98_PRODUCERS):
+        raise ValueError('Exact per-producer current98 observation scopes required')
+    for name, ids in scopes.items():
+        if (type(ids) is not list or not ids
+                or any(type(scope) is not str or re.fullmatch(r'[a-z0-9][a-z0-9._:-]{0,127}', scope) is None
+                       for scope in ids)
+                or len(ids) != len(set(ids))):
+            raise ValueError('Unique ordered exact current98 native scope IDs required: ' + name)
+    return contract
+
+
+def _source98_context(root):
+    if not _valid_hash98(SOURCE98_SHA):
+        raise ValueError('v098 source-contract hash remains unpinned pending source/art freeze')
+    contract_raw = read_resident(root, SOURCE98)
+    if sha(contract_raw) != SOURCE98_SHA:
+        raise ValueError('Exact pinned v098 source contract required')
+    parent_raw = read_resident(root, RECEIPT97)
+    if sha(parent_raw) != RECEIPT97_SHA:
+        raise ValueError('Immutable pinned v097 parent receipt required')
+    parent_receipt = json.loads(parent_raw)
+    parent_contract = pinned_receipt(root, SOURCE97, SOURCE97_SHA)
+    parent_row = {'path': RECEIPT97, 'bytes': len(parent_raw), 'sha256': sha(parent_raw)}
+    contract = validate_source98_document(
+        root, json.loads(contract_raw), parent_receipt, parent_contract, parent_row)
+    for group in ('current_sources', 'current_art_resources'):
+        for path, row in contract[group].items():
+            record(root, row)
+    for row in contract['source_art_inventory'].values():
+        _record_source98_inventory(root, row)
+    for path, binding in contract['historical_consumer_sources'].items():
+        for item in binding:
+            row = item['snapshot']
+            record(root, row)
+            if item['origin'] == 'v097_current' and (row['bytes'], row['sha256']) != (
+                    item['origin_row']['bytes'], item['origin_row']['sha256']):
+                raise ValueError('Copied v097 historical consumer source drift: ' + path)
+            elif item['origin'] == 'v097_historical96' and row != item['origin_row']:
+                raise ValueError('Retained96 historical source snapshot drift: ' + path)
+    return contract, parent_receipt, parent_contract, parent_row
+
+
+def validate_source98(root):
+    """Pinned exact static inventory only; does not establish a native pass."""
+    return _source98_context(root)[0]
+
+
+def validate_receipt98_document(root, receipt, contract, parent_receipt,
+                                source_row, parent_row):
+    keys = {'schema', 'status', 'source_contract', 'parent_qualification',
+            'current_sources', 'current_art_resources', 'source_art_inventory',
+            'changed_dependencies', 'unchanged_historical_scopes',
+            'historical_consumer_sources', 'native_observation', 'scope'}
+    if (type(receipt) is not dict or set(receipt) != keys
+            or receipt.get('schema') != 'null-choir-exact-current-art-consumers-v0098-v1'
+            or receipt.get('status') != 'CAPTURED_PENDING_INDEPENDENT_REVIEW'
+            or not _strict_same98(receipt.get('source_contract'), source_row)
+            or not _strict_same98(receipt.get('parent_qualification'), parent_row)
+            or not _strict_same98(receipt.get('scope'), SCOPE98_RECEIPT)):
+        raise ValueError('Exact pending current98 receipt/source/scope required')
+    for group in ('current_sources', 'current_art_resources', 'source_art_inventory',
+                  'changed_dependencies', 'unchanged_historical_scopes',
+                  'historical_consumer_sources'):
+        if not _strict_same98(receipt.get(group), contract[group]):
+            raise ValueError('Current98 receipt/source inventory drift: ' + group)
+    observation = receipt.get('native_observation')
+    if (type(observation) is not dict or set(observation) != {
+            'mode', 'resolution', 'build_iteration', 'rendering_method', 'rendering_driver', 'runs'}
+            or observation.get('mode') != 'actual_arranged_current98_ordinary_threat_contexts'
+            or not _strict_same98(observation.get('resolution'), [640, 360])
+            or type(observation.get('build_iteration')) is not int
+            or observation['build_iteration'] != 98
+            or observation.get('rendering_method') != 'mobile'
+            or observation.get('rendering_driver') != 'metal'):
+        raise ValueError('Fresh arranged current98 native observation required')
+    runs = observation.get('runs')
+    if (type(runs) is not list or any(type(run) is not dict for run in runs)
+            or [run.get('id') for run in runs]
+            != list(REQUIRED98_PRODUCERS)):
+        raise ValueError('Both ordered current98 native producer runs required')
+    old_pixels = {frame[key] for frame in parent_receipt['native_observation']['frames']
+                  for key in ('sha256', 'rgba_sha256')}
+    old_pixels.update(frame[key] for frame in
+        parent_receipt['native_observation']['supplement']['frames']
+        for key in ('sha256', 'rgba_sha256'))
+    parent96 = pinned_receipt(root, RECEIPT96, RECEIPT96_SHA)
+    old_pixels.update(frame[key] for job in parent96['native_observation']['jobs']
+                      for frame in job['frames'] for key in ('sha256', 'rgba_sha256'))
+    all_frame_names = set()
+    for run in runs:
+        if type(run) is not dict or set(run) != {
+                'id', 'producer', 'report', 'supervision', 'native_identity', 'frames'}:
+            raise ValueError('Malformed current98 run binding')
+        name = run['id']
+        producer = contract['native_producers'].get(name)
+        if producer is None or not _strict_same98(run['producer'], producer):
+            raise ValueError('Current98 producer/source binding drift: ' + str(name))
+        _validate_row98(run['report'], PREFIX98 + f'provenance/{name}-report.json')
+        _validate_row98(run['supervision'], PREFIX98 + f'provenance/{name}-supervision.json')
+        _validate_row98(run['native_identity'], PREFIX98 + f'provenance/{name}-native-identity.json')
+        for row in (producer, run['report'], run['supervision'], run['native_identity']):
+            record(root, row)
+        report = json.loads(record(root, run['report']))
+        supervision = json.loads(record(root, run['supervision']))
+        identity = json.loads(record(root, run['native_identity']))
+        expected_report_schema = ('null-choir-v098-ordinary-threat-native-context-v1'
+                                  if name == 'visibility' else 'null-choir-v098-offcenter-supplement-v1')
+        required_report = {'arranged', 'arrangements', 'completed_chapters', 'earned_combat',
+                           'events', 'failed', 'frames', 'hardware_input', 'hidden_manual_draw',
+                           'motion', 'performance_claim', 'rendering_driver', 'rendering_method',
+                           'required_chapters', 'resolution', 'schema', 'status',
+                           'source_contract_sha256'}
+        if (type(report) is not dict or set(report) != required_report
+                or report['schema'] != expected_report_schema
+                or report['status'] != 'CAPTURED_PENDING_INDEPENDENT_REVIEW'
+                or report['failed'] is not False
+                or not _strict_same98(report['resolution'], [640, 360])
+                or report['source_contract_sha256'] != source_row['sha256']
+                or not _strict_same98(report['required_chapters'], list(range(8)))
+                or not _strict_same98(report['completed_chapters'], list(range(8)))
+                or report['arranged'] is not True or report['earned_combat'] is not False
+                or report['hardware_input'] is not False or report['performance_claim'] is not False
+                or report['hidden_manual_draw'] is not True
+                or type(report['arrangements']) is not list or type(report['events']) is not list
+                or type(report['motion']) is not list
+                or report['rendering_method'] != 'mobile' or report['rendering_driver'] != 'metal'):
+            raise ValueError('Complete honest current98 native producer report required: ' + name)
+        if (type(supervision) is not dict or set(supervision) != {
+                'schema', 'launcher_exit', 'fault', 'native_report_exists', 'execution_authenticated'}
+                or supervision != {'schema': 'null-choir-v098-supervision-v1', 'launcher_exit': 0,
+                    'fault': None, 'native_report_exists': True, 'execution_authenticated': False}):
+            raise ValueError('Completed no-fault current98 supervision evidence required: ' + name)
+        if (type(identity) is not dict or set(identity) != {
+                'schema', 'engine', 'version', 'executable_bytes', 'executable_sha256',
+                'rendering_method', 'rendering_driver', 'execution_authenticated'}
+                or identity['schema'] != 'null-choir-v098-native-engine-identity-v1'
+                or identity['engine'] != 'Godot' or type(identity['version']) is not str
+                or type(identity['executable_bytes']) is not int or identity['executable_bytes'] <= 0
+                or not _valid_hash98(identity['executable_sha256'])
+                or identity['rendering_method'] != 'mobile' or identity['rendering_driver'] != 'metal'
+                or identity['execution_authenticated'] is not False):
+            raise ValueError('Current98 native engine identity/render path required: ' + name)
+        if (report['rendering_method'] != identity['rendering_method']
+                or report['rendering_driver'] != identity['rendering_driver']):
+            raise ValueError('Current98 producer/engine render path mismatch: ' + name)
+        names = contract['required_native_scopes'][name]
+        report_frames = report['frames']
+        if (type(report_frames) is not list or any(type(frame) is not dict for frame in report_frames)
+                or [frame.get('file') for frame in report_frames if type(frame) is dict] != names
+                or any(type(frame) is not dict or type(frame.get('sha256')) is not str
+                       or not _valid_hash98(frame.get('sha256')) for frame in report_frames)):
+            raise ValueError('Missing/unknown/duplicate current98 native frame scope: ' + name)
+        observed_chapters = set()
+        for scope_id in names:
+            match = re.match(r'^chapter-([0-7])-[a-z]+(?:-offcenter)?-.+\.png$', scope_id)
+            if match is None:
+                raise ValueError('Malformed chapter consumer scope ID: ' + scope_id)
+            observed_chapters.add(int(match.group(1)))
+        if observed_chapters != set(range(8)):
+            raise ValueError('Current98 native frame scopes must cover all eight chapters: ' + name)
+        frames = run.get('frames')
+        if (type(frames) is not list or len(frames) != len(names)
+                or any(type(frame) is not dict or set(frame) != {
+                    'path', 'bytes', 'sha256', 'rgba_sha256', 'width', 'height'} for frame in frames)):
+            raise ValueError('Exact current98 frame inventory required: ' + name)
+        by_name = {Path(frame['path']).name: frame for frame in frames if type(frame) is dict}
+        if set(by_name) != set(names) or len(by_name) != len(frames):
+            raise ValueError('Current98 public PNG filenames differ from declared scopes: ' + name)
+        for state in report_frames:
+            if (set(state) != {'actor', 'actor_position', 'camera', 'chapter', 'file',
+                    'light_energy', 'physics_tick', 'player_foot', 'reduced_effects',
+                    'role', 'sha256', 'sprite_corners', 'sprite_visible'}
+                    or type(state['chapter']) is not int or state['chapter'] not in range(8)
+                    or type(state['actor']) is not str or type(state['role']) is not str
+                    or type(state['physics_tick']) is not int
+                    or type(state['light_energy']) not in (int, float)
+                    or type(state['sprite_visible']) is not bool
+                    or type(state['reduced_effects']) is not bool
+                    or type(state['sprite_corners']) is not list
+                    or not _valid_hash98(state['sha256'])):
+                raise ValueError('Malformed actual current98 producer state row: ' + name)
+            filename = state['file']
+            scope_match = re.match(r'^chapter-([0-7])-([a-z]+)(?:-offcenter)?-.+\.png$', filename)
+            if (scope_match is None or int(scope_match.group(1)) != state['chapter']
+                    or scope_match.group(2) != state['role']):
+                raise ValueError('Current98 frame state differs from its chapter/role scope: ' + filename)
+            frame = by_name[filename]
+            expected_path = PREFIX98 + f'frames/{name}/' + filename
+            _validate_row98({key: frame.get(key) for key in ('path', 'bytes', 'sha256')}, expected_path)
+            if (type(frame) is not dict or frame['sha256'] != state['sha256']
+                    or type(frame.get('width')) is not int or frame['width'] != 640
+                    or type(frame.get('height')) is not int or frame['height'] != 360
+                    or not _valid_hash98(frame.get('rgba_sha256'))
+                    or frame['sha256'] in old_pixels or frame['rgba_sha256'] in old_pixels):
+                raise ValueError('Historical97 pixels or malformed current98 frame refused: ' + filename)
+            data = record(root, {key: frame[key] for key in ('path', 'bytes', 'sha256')})
+            from io import BytesIO
+            from PIL import Image
+            with Image.open(BytesIO(data)) as decoded:
+                if (decoded.format != 'PNG' or decoded.size != (640, 360)
+                        or getattr(decoded, 'n_frames', 1) != 1
+                        or sha(decoded.convert('RGBA').tobytes()) != frame['rgba_sha256']):
+                    raise ValueError('Current98 PNG/RGBA content mismatch: ' + filename)
+            if frame['path'] in all_frame_names:
+                raise ValueError('Duplicate current98 public frame path')
+            all_frame_names.add(frame['path'])
+    # A strict owned output closure makes omissions and unexpected artifacts visible.
+    expected_files = {SOURCE98.removeprefix(PREFIX98), RECEIPT98.removeprefix(PREFIX98),
+        *[f'provenance/{run_id}-{kind}.json' for run_id in REQUIRED98_PRODUCERS
+          for kind in ('report', 'supervision', 'native-identity')],
+        *[item['snapshot']['path'].removeprefix(PREFIX98)
+          for rows in contract['historical_consumer_sources'].values() for item in rows
+          if item['snapshot']['path'].startswith(PREFIX98)],
+        *[path.removeprefix(PREFIX98) for path in all_frame_names]}
+    folder = Path(root) / PREFIX98
+    observed_files = set()
+    if not folder.is_dir() or folder.is_symlink():
+        raise ValueError('Current98 public evidence directory required')
+    for path in folder.rglob('*'):
+        if path.is_symlink():
+            raise ValueError('Symlink current98 public evidence refused')
+        if path.is_file():
+            observed_files.add(path.relative_to(folder).as_posix())
+        elif not path.is_dir():
+            raise ValueError('Nonregular current98 public evidence refused')
+    if observed_files != expected_files:
+        raise ValueError('Unexpected/missing current98 public evidence file membership')
+    return receipt
+
+
+def qualify98(root):
+    """Complete current98 source/output/supervision join; remains closed until pins exist."""
+    contract, parent_receipt, parent_contract, parent_row = _source98_context(root)
+    if not _valid_hash98(RECEIPT98_SHA):
+        raise ValueError('v098 current-consumer receipt hash remains unpinned pending fresh native collection')
+    raw = read_resident(root, RECEIPT98)
+    if sha(raw) != RECEIPT98_SHA:
+        raise ValueError('Exact pinned v098 current-consumer receipt required')
+    source_raw = read_resident(root, SOURCE98)
+    source_row = {'path': SOURCE98, 'bytes': len(source_raw), 'sha256': sha(source_raw)}
+    receipt = json.loads(raw)
+    validate_receipt98_document(root, receipt, contract, parent_receipt, source_row, parent_row)
+    value = {**receipt,
+             'historical_consumer_sources': contract['historical_consumer_sources']}
+    if not qualified98_generation98(value):
+        raise ValueError('Exact current98 result shape and hard pins required')
+    return value
+
+
+def qualified98_generation98(value):
+    """Result-shape gate only; consumers MUST call full qualify98 first."""
+    if (not _valid_hash98(SOURCE98_SHA) or not _valid_hash98(RECEIPT98_SHA)
+            or type(value) is not dict
+            or value.get('schema') != 'null-choir-exact-current-art-consumers-v0098-v1'
+            or value.get('status') != 'CAPTURED_PENDING_INDEPENDENT_REVIEW'
+            or type(value.get('source_contract')) is not dict
+            or value['source_contract'].get('sha256') != SOURCE98_SHA
+            or value.get('scope') != SCOPE98_RECEIPT or 'qualified' in value):
+        return False
+    current = value.get('current_sources')
+    if type(current) is not dict or not set(REQUIRED98_CONSUMER_SOURCES) <= set(current):
+        return False
+    histories = value.get('historical_consumer_sources')
+    if type(histories) is not dict or set(histories) != set(REQUIRED98_CONSUMER_SOURCES):
+        return False
+    try:
+        for path in REQUIRED98_CONSUMER_SOURCES:
+            _validate_row98(current[path], path)
+            rows = histories[path]
+            if type(rows) is not list or not rows:
+                return False
+            for item in rows:
+                if (type(item) is not dict or set(item) != {'origin', 'origin_row', 'snapshot'}
+                        or item['origin'] not in ('v097_current', 'v097_historical96')):
+                    return False
+                _validate_row98(item['origin_row'], item['origin_row'].get('path'))
+                _validate_row98(item['snapshot'], item['snapshot'].get('path'))
+    except (TypeError, ValueError, AttributeError):
+        return False
+    return True
+
+
+def qualified98_historical_source(value, relative, expected_sha):
+    """Select an exact retained Main/Level predecessor row for a legacy bridge."""
+    if relative not in REQUIRED98_CONSUMER_SOURCES or not _valid_hash98(expected_sha):
+        raise ValueError('Only exact v098 Main/Level predecessor sources are supported')
+    candidates = value.get('historical_consumer_sources', {}).get(relative)
+    if type(candidates) is not list:
+        raise ValueError('Exact historical v097 consumer source snapshots required')
+    matches = [item['snapshot'] for item in candidates
+               if type(item) is dict and type(item.get('snapshot')) is dict
+               and item['snapshot'].get('sha256') == expected_sha]
+    if len(matches) != 1:
+        raise ValueError('Only one exact retained historical Main/Level source is supported')
+    return matches[0]
+
+
+def _build_iteration98(root):
+    raw = read_resident(root, 'game/scripts/build_info.gd').decode('utf-8')
+    values = re.findall(r'(?m)^const BUILD_ITERATION\s*=\s*([0-9]+)\s*$', raw)
+    return len(values) == 1 and values[0] == '98'
+
+
+# Additive v0.099 current-consumer scaffold. Unlike the static v0.097 receipt,
+# this generation may change sources and therefore requires fresh native output
+# for each declared consumer scope. Final source/receipt pins intentionally stay
+# unset until art and production sources freeze; no synthetic fixture can qualify.
+PREFIX99 = 'source/art/consumer-qualification-v0099/'
+SOURCE99 = PREFIX99 + 'source-contract.json'
+SOURCE99_SHA = 'd9255cfab4ab4d9564cf92f19bf206ff31d4faebf30067abb4ef98a3b6829348'
+RECEIPT99 = PREFIX99 + 'current-consumers.json'
+RECEIPT99_SHA = 'eefa8c6a77135845fee5f472c40f61e11aa305f44b096789b05c5158095a4e32'
+REQUIRED99_PRODUCERS = ('visibility', 'supplement')
+REQUIRED99_CONSUMER_SOURCES = ('game/scripts/main.gd', 'game/scripts/level.gd')
+REQUIRED99_CAPTURE_SUPPORT_SOURCES = ('game/tests/wall_clock_wait.gd',)
+REQUIRED99_RUNTIME_SCRIPT_ADDITIONS = frozenset({
+    'game/scripts/app_frame_trace.gd',
+    'game/scripts/conduit_post_import.gd',
+    'game/scripts/descent_chart.gd',
+    'game/scripts/descent_map.gd',
+    'game/scripts/intake_machinery.gd',
+    'game/scripts/intake_practicals.gd',
+    'game/scripts/red_door.gd',
+})
+REQUIRED99_RUNTIME_SCRIPTS = frozenset(
+    {path for path in REQUIRED97_SOURCES
+     if path.startswith('game/scripts/') and path.endswith('.gd')}
+    | REQUIRED99_RUNTIME_SCRIPT_ADDITIONS)
+SCOPE99_SOURCE = {
+    'historical97_pixels_are_current99': False,
+    'new_native_observation': False,
+    'p02_p03_feature_acceptance': False,
+    'qualification': False,
+}
+SCOPE99_RECEIPT = {
+    'arranged_current99_actor_contexts_observed': True,
+    'earned_combat_or_performance_or_package_qualification': False,
+    'evidence_is_execution_authentication': False,
+    'full_authored_loop_traversal': False,
+    'historical97_frames_or_pixels_are_current99': False,
+    'human_input_or_listening': False,
+    'intake_machinery_feature_acceptance': False,
+    'native8K_or_editable_master_qualification': False,
+    'p02_p03_feature_acceptance': False,
+    'sustained_performance_or_FPS': False,
+}
+
+
+def _strict_same99(value, expected):
+    if type(value) is not type(expected):
+        return False
+    if type(expected) is dict:
+        return (value.keys() == expected.keys()
+                and all(_strict_same99(value[key], item) for key, item in expected.items()))
+    if type(expected) is list:
+        return len(value) == len(expected) and all(
+            _strict_same99(a, b) for a, b in zip(value, expected))
+    return value == expected
+
+
+def _valid_hash99(value):
+    return type(value) is str and re.fullmatch(r'[0-9a-f]{64}', value) is not None
+
+
+def _validate_row99(row, path):
+    if (type(path) is not str or type(row) is not dict or set(row) != {'path', 'bytes', 'sha256'}
+            or row.get('path') != path or type(row.get('bytes')) is not int
+            or row['bytes'] <= 0 or not _valid_hash99(row.get('sha256'))
+            or Path(path).is_absolute() or '..' in Path(path).parts):
+        raise ValueError('Malformed exact v099 dependency row: ' + str(path))
+    return row
+
+
+def _record_source99_inventory(root, row):
+    """Read exact art lineage from source/art or an explicitly listed tools file."""
+    _validate_row99(row, row.get('path') if type(row) is dict else None)
+    if not row['path'].startswith('tools/'):
+        return record(root, row)
+    exact_root = Path(root).absolute()
+    path = exact_root / row['path']
+    if any(parent.is_symlink() for parent in (path, *path.parents)):
+        raise ValueError('No symlink art-authoring source: ' + row['path'])
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or getattr(info, 'st_flags', 0) & 0x40000000:
+        raise ValueError('Regular resident art-authoring source only: ' + row['path'])
+    data = path.read_bytes()
+    if len(data) != row['bytes'] or sha(data) != row['sha256']:
+        raise ValueError('Exact v099 art-authoring tool drift: ' + row['path'])
+    _observe96(exact_root, row['path'], data)
+    return data
+
+
+def _rows97_from_receipt99(receipt):
+    if (type(receipt) is not dict
+            or receipt.get('schema') != 'null-choir-exact-current-art-consumers-v0097-v1'
+            or receipt.get('status') != 'ACTUAL_CURRENT97_ORDINARY_THREAT_CONTEXTS_OBSERVED'):
+        raise ValueError('Exact pinned current97 predecessor receipt required')
+    rows = {}
+    for group in ('current_sources', 'current_art_resources', 'current_weapon_art_resources',
+                  'unchanged_runtime_assets'):
+        values = receipt.get(group)
+        if type(values) is not dict:
+            raise ValueError('Malformed current97 predecessor inventory: ' + group)
+        for path, row in values.items():
+            _validate_row99(row, path)
+            if path in rows and not _strict_same99(rows[path], row):
+                raise ValueError('Conflicting current97 predecessor dependency: ' + path)
+            rows[path] = row
+    return rows
+
+
+def _history_sources97_for99(parent_receipt, parent_contract):
+    """Exact retained Main/Level inputs available to downstream source bridges."""
+    predecessor = _rows97_from_receipt99(parent_receipt)
+    if type(parent_contract) is not dict:
+        raise ValueError('Pinned current97 source contract required')
+    snapshots = parent_contract.get('historical96_snapshots')
+    if type(snapshots) is not dict:
+        raise ValueError('Pinned current97 historical snapshot contract required')
+    expected = {}
+    for path in REQUIRED99_CONSUMER_SOURCES:
+        current = predecessor.get(path)
+        if current is None:
+            raise ValueError('Current97 consumer predecessor missing: ' + path)
+        rows = [{'origin': 'v097_current', 'origin_row': current,
+                 'snapshot': {'path': PREFIX99 + 'provenance/historical97/' + path.removeprefix('game/'),
+                              'bytes': current['bytes'], 'sha256': current['sha256']}}]
+        old = snapshots.get(path)
+        if old is not None:
+            if (type(old) is not dict or set(old) != {'observed96', 'snapshot'}
+                    or type(old.get('observed96')) is not dict
+                    or type(old.get('snapshot')) is not dict
+                    or old['observed96'].get('path') != path):
+                raise ValueError('Malformed retained96 source predecessor for ' + path)
+            _validate_row99(old['snapshot'], old['snapshot'].get('path'))
+            rows.append({'origin': 'v097_historical96', 'origin_row': old['snapshot'],
+                         'snapshot': old['snapshot']})
+        expected[path] = rows
+    return expected
+
+
+def validate_source99_document(root, contract, parent_receipt, parent_contract, parent_row):
+    """Pure schema/lineage check for the unpinned source contract scaffold."""
+    keys = {'schema', 'status', 'parent_qualification', 'current_sources',
+            'current_art_resources', 'source_art_inventory', 'changed_dependencies',
+            'unchanged_historical_scopes', 'historical_consumer_sources',
+            'native_producers', 'required_native_scopes', 'scope'}
+    if (type(contract) is not dict or set(contract) != keys
+            or contract.get('schema') != 'null-choir-v099-source-bound-current-consumers-v1'
+            or contract.get('status') != 'SOURCE_BOUND_PENDING_CURRENT99_CAPTURE'
+            or not _strict_same99(contract.get('scope'), SCOPE99_SOURCE)):
+        raise ValueError('Exact pending v099 source-contract schema/scope required')
+    _validate_row99(parent_row, RECEIPT97)
+    if (parent_row['sha256'] != RECEIPT97_SHA
+            or not _strict_same99(contract.get('parent_qualification'), parent_row)):
+        raise ValueError('Exact immutable v097 parent binding required')
+    previous = _rows97_from_receipt99(parent_receipt)
+    current_sources = contract.get('current_sources')
+    current_art = contract.get('current_art_resources')
+    source_art = contract.get('source_art_inventory')
+    changed = contract.get('changed_dependencies')
+    unchanged = contract.get('unchanged_historical_scopes')
+    if any(type(group) is not dict or not group for group in
+           (current_sources, current_art, source_art, changed)) or type(unchanged) is not dict:
+        raise ValueError('Complete v099 source/art/dependency inventories required')
+    if set(current_sources) & set(current_art):
+        raise ValueError('Overlapping v099 source and runtime-art inventories')
+    if not set(REQUIRED99_CONSUMER_SOURCES) <= set(current_sources):
+        raise ValueError('Current99 threshold/Main/Level consumers must be source-bound')
+    if not set(REQUIRED99_CAPTURE_SUPPORT_SOURCES) <= set(current_sources):
+        raise ValueError('Current99 native producer support sources must be source-bound')
+    script_rows = {path for path in current_sources
+                   if path.startswith('game/scripts/') and path.endswith('.gd')}
+    scripts_dir = Path(root) / 'game/scripts'
+    if scripts_dir.is_symlink() or any(path.is_symlink() for path in scripts_dir.glob('*.gd')):
+        raise ValueError('No symlink production runtime script membership')
+    observed_scripts = {path.relative_to(Path(root)).as_posix()
+                        for path in scripts_dir.glob('*.gd') if path.is_file()}
+    if script_rows != REQUIRED99_RUNTIME_SCRIPTS or observed_scripts != REQUIRED99_RUNTIME_SCRIPTS:
+        raise ValueError('Exact admitted current99 production runtime script membership required')
+    omitted_prior = set(previous) - (set(current_sources) | set(current_art))
+    if omitted_prior:
+        raise ValueError('Missing inherited v097 runtime dependency from current99 inventory: '
+                         + sorted(omitted_prior)[0])
+    for path, row in current_sources.items():
+        if type(path) is not str or not path.startswith('game/'):
+            raise ValueError('Current v099 source must be a game path: ' + str(path))
+        _validate_row99(row, path)
+    for path, row in current_art.items():
+        if type(path) is not str or not path.startswith('game/assets/art/'):
+            raise ValueError('Current v099 runtime art must be under game/assets/art: ' + str(path))
+        _validate_row99(row, path)
+    for path, row in source_art.items():
+        if (type(path) is not str or not path.startswith(('source/art/', 'tools/'))
+                or path.startswith(PREFIX99)):
+            raise ValueError('v099 art-source/authoring-tool inventory path is out of scope: ' + str(path))
+        _validate_row99(row, path)
+    runtime = {**current_sources, **current_art}
+    if set(changed) | set(unchanged) != set(runtime) or set(changed) & set(unchanged):
+        raise ValueError('Changed and declared unchanged dependencies must partition the exact runtime inventory')
+    for path, row in changed.items():
+        _validate_row99(row, path)
+        if not _strict_same99(row, runtime[path]):
+            raise ValueError('Changed dependency row differs from current v099 inventory: ' + path)
+        old = previous.get(path)
+        if old is not None and _strict_same99(old, row):
+            raise ValueError('Byte-identical predecessor dependency cannot be labeled changed: ' + path)
+    for path, binding in unchanged.items():
+        _validate_row99(runtime[path], path)
+        if (type(binding) is not dict or set(binding) != {'row', 'v097_row', 'scope'}
+                or not _strict_same99(binding.get('row'), runtime[path])
+                or not _strict_same99(binding.get('v097_row'), previous.get(path))
+                or not _strict_same99(binding.get('row'), binding.get('v097_row'))
+                or type(binding.get('scope')) is not str
+                or re.fullmatch(r'[a-z][a-z0-9_.:-]{0,95}', binding['scope']) is None):
+            raise ValueError('Declared historical reuse must be byte-identical to v097: ' + path)
+    histories = contract.get('historical_consumer_sources')
+    expected_histories = _history_sources97_for99(parent_receipt, parent_contract)
+    if not _strict_same99(histories, expected_histories):
+        raise ValueError('Historical Main/Level source bridge must enumerate exact retained v097 inputs')
+    producers = contract.get('native_producers')
+    if type(producers) is not dict or set(producers) != set(REQUIRED99_PRODUCERS):
+        raise ValueError('Both distinct v099 visibility producer sources required')
+    for name, row in producers.items():
+        path = f'game/tests/qualify_v0099_visibility{("_supplement" if name == "supplement" else "")}.gd'
+        _validate_row99(row, path)
+        if not _strict_same99(current_sources.get(path), row):
+            raise ValueError('v099 producer must be present in exact current-source inventory: ' + name)
+    scopes = contract.get('required_native_scopes')
+    if type(scopes) is not dict or set(scopes) != set(REQUIRED99_PRODUCERS):
+        raise ValueError('Exact per-producer current99 observation scopes required')
+    for name, ids in scopes.items():
+        if (type(ids) is not list or not ids
+                or any(type(scope) is not str or re.fullmatch(r'[a-z0-9][a-z0-9._:-]{0,127}', scope) is None
+                       for scope in ids)
+                or len(ids) != len(set(ids))):
+            raise ValueError('Unique ordered exact current99 native scope IDs required: ' + name)
+    return contract
+
+
+def _source99_context(root):
+    if not _valid_hash99(SOURCE99_SHA):
+        raise ValueError('v099 source-contract hash remains unpinned pending source/art freeze')
+    contract_raw = read_resident(root, SOURCE99)
+    if sha(contract_raw) != SOURCE99_SHA:
+        raise ValueError('Exact pinned v099 source contract required')
+    parent_raw = read_resident(root, RECEIPT97)
+    if sha(parent_raw) != RECEIPT97_SHA:
+        raise ValueError('Immutable pinned v097 parent receipt required')
+    parent_receipt = json.loads(parent_raw)
+    parent_contract = pinned_receipt(root, SOURCE97, SOURCE97_SHA)
+    parent_row = {'path': RECEIPT97, 'bytes': len(parent_raw), 'sha256': sha(parent_raw)}
+    contract = validate_source99_document(
+        root, json.loads(contract_raw), parent_receipt, parent_contract, parent_row)
+    for group in ('current_sources', 'current_art_resources'):
+        for path, row in contract[group].items():
+            record(root, row)
+    for row in contract['source_art_inventory'].values():
+        _record_source99_inventory(root, row)
+    for path, binding in contract['historical_consumer_sources'].items():
+        for item in binding:
+            row = item['snapshot']
+            record(root, row)
+            if item['origin'] == 'v097_current' and (row['bytes'], row['sha256']) != (
+                    item['origin_row']['bytes'], item['origin_row']['sha256']):
+                raise ValueError('Copied v097 historical consumer source drift: ' + path)
+            elif item['origin'] == 'v097_historical96' and row != item['origin_row']:
+                raise ValueError('Retained96 historical source snapshot drift: ' + path)
+    return contract, parent_receipt, parent_contract, parent_row
+
+
+def validate_source99(root):
+    """Pinned exact static inventory only; does not establish a native pass."""
+    return _source99_context(root)[0]
+
+
+def validate_receipt99_document(root, receipt, contract, parent_receipt,
+                                source_row, parent_row):
+    keys = {'schema', 'status', 'source_contract', 'parent_qualification',
+            'current_sources', 'current_art_resources', 'source_art_inventory',
+            'changed_dependencies', 'unchanged_historical_scopes',
+            'historical_consumer_sources', 'native_observation', 'scope'}
+    if (type(receipt) is not dict or set(receipt) != keys
+            or receipt.get('schema') != 'null-choir-exact-current-art-consumers-v0099-v1'
+            or receipt.get('status') != 'CAPTURED_PENDING_INDEPENDENT_REVIEW'
+            or not _strict_same99(receipt.get('source_contract'), source_row)
+            or not _strict_same99(receipt.get('parent_qualification'), parent_row)
+            or not _strict_same99(receipt.get('scope'), SCOPE99_RECEIPT)):
+        raise ValueError('Exact pending current99 receipt/source/scope required')
+    for group in ('current_sources', 'current_art_resources', 'source_art_inventory',
+                  'changed_dependencies', 'unchanged_historical_scopes',
+                  'historical_consumer_sources'):
+        if not _strict_same99(receipt.get(group), contract[group]):
+            raise ValueError('Current99 receipt/source inventory drift: ' + group)
+    observation = receipt.get('native_observation')
+    if (type(observation) is not dict or set(observation) != {
+            'mode', 'resolution', 'build_iteration', 'rendering_method', 'rendering_driver', 'runs'}
+            or observation.get('mode') != 'actual_arranged_current99_ordinary_threat_contexts'
+            or not _strict_same99(observation.get('resolution'), [640, 360])
+            or type(observation.get('build_iteration')) is not int
+            or observation['build_iteration'] != 99
+            or observation.get('rendering_method') != 'mobile'
+            or observation.get('rendering_driver') != 'metal'):
+        raise ValueError('Fresh arranged current99 native observation required')
+    runs = observation.get('runs')
+    if (type(runs) is not list or any(type(run) is not dict for run in runs)
+            or [run.get('id') for run in runs]
+            != list(REQUIRED99_PRODUCERS)):
+        raise ValueError('Both ordered current99 native producer runs required')
+    old_pixels = {frame[key] for frame in parent_receipt['native_observation']['frames']
+                  for key in ('sha256', 'rgba_sha256')}
+    old_pixels.update(frame[key] for frame in
+        parent_receipt['native_observation']['supplement']['frames']
+        for key in ('sha256', 'rgba_sha256'))
+    parent96 = pinned_receipt(root, RECEIPT96, RECEIPT96_SHA)
+    old_pixels.update(frame[key] for job in parent96['native_observation']['jobs']
+                      for frame in job['frames'] for key in ('sha256', 'rgba_sha256'))
+    all_frame_names = set()
+    for run in runs:
+        if type(run) is not dict or set(run) != {
+                'id', 'producer', 'report', 'supervision', 'native_identity', 'frames'}:
+            raise ValueError('Malformed current99 run binding')
+        name = run['id']
+        producer = contract['native_producers'].get(name)
+        if producer is None or not _strict_same99(run['producer'], producer):
+            raise ValueError('Current99 producer/source binding drift: ' + str(name))
+        _validate_row99(run['report'], PREFIX99 + f'provenance/{name}-report.json')
+        _validate_row99(run['supervision'], PREFIX99 + f'provenance/{name}-supervision.json')
+        _validate_row99(run['native_identity'], PREFIX99 + f'provenance/{name}-native-identity.json')
+        for row in (producer, run['report'], run['supervision'], run['native_identity']):
+            record(root, row)
+        report = json.loads(record(root, run['report']))
+        supervision = json.loads(record(root, run['supervision']))
+        identity = json.loads(record(root, run['native_identity']))
+        expected_report_schema = ('null-choir-v099-ordinary-threat-native-context-v1'
+                                  if name == 'visibility' else 'null-choir-v099-offcenter-supplement-v1')
+        required_report = {'arranged', 'arrangements', 'completed_chapters', 'earned_combat',
+                           'events', 'failed', 'frames', 'hardware_input', 'hidden_manual_draw',
+                           'motion', 'performance_claim', 'rendering_driver', 'rendering_method',
+                           'required_chapters', 'resolution', 'schema', 'status',
+                           'source_contract_sha256'}
+        if (type(report) is not dict or set(report) != required_report
+                or report['schema'] != expected_report_schema
+                or report['status'] != 'CAPTURED_PENDING_INDEPENDENT_REVIEW'
+                or report['failed'] is not False
+                or not _strict_same99(report['resolution'], [640, 360])
+                or report['source_contract_sha256'] != source_row['sha256']
+                or not _strict_same99(report['required_chapters'], list(range(8)))
+                or not _strict_same99(report['completed_chapters'], list(range(8)))
+                or report['arranged'] is not True or report['earned_combat'] is not False
+                or report['hardware_input'] is not False or report['performance_claim'] is not False
+                or report['hidden_manual_draw'] is not True
+                or type(report['arrangements']) is not list or type(report['events']) is not list
+                or type(report['motion']) is not list
+                or report['rendering_method'] != 'mobile' or report['rendering_driver'] != 'metal'):
+            raise ValueError('Complete honest current99 native producer report required: ' + name)
+        if (type(supervision) is not dict or set(supervision) != {
+                'schema', 'launcher_exit', 'fault', 'native_report_exists', 'execution_authenticated'}
+                or supervision != {'schema': 'null-choir-v099-supervision-v1', 'launcher_exit': 0,
+                    'fault': None, 'native_report_exists': True, 'execution_authenticated': False}):
+            raise ValueError('Completed no-fault current99 supervision evidence required: ' + name)
+        if (type(identity) is not dict or set(identity) != {
+                'schema', 'engine', 'version', 'executable_bytes', 'executable_sha256',
+                'rendering_method', 'rendering_driver', 'execution_authenticated'}
+                or identity['schema'] != 'null-choir-v099-native-engine-identity-v1'
+                or identity['engine'] != 'Godot' or type(identity['version']) is not str
+                or type(identity['executable_bytes']) is not int or identity['executable_bytes'] <= 0
+                or not _valid_hash99(identity['executable_sha256'])
+                or identity['rendering_method'] != 'mobile' or identity['rendering_driver'] != 'metal'
+                or identity['execution_authenticated'] is not False):
+            raise ValueError('Current99 native engine identity/render path required: ' + name)
+        if (report['rendering_method'] != identity['rendering_method']
+                or report['rendering_driver'] != identity['rendering_driver']):
+            raise ValueError('Current99 producer/engine render path mismatch: ' + name)
+        names = contract['required_native_scopes'][name]
+        report_frames = report['frames']
+        if (type(report_frames) is not list or any(type(frame) is not dict for frame in report_frames)
+                or [frame.get('file') for frame in report_frames if type(frame) is dict] != names
+                or any(type(frame) is not dict or type(frame.get('sha256')) is not str
+                       or not _valid_hash99(frame.get('sha256')) for frame in report_frames)):
+            raise ValueError('Missing/unknown/duplicate current99 native frame scope: ' + name)
+        observed_chapters = set()
+        for scope_id in names:
+            match = re.match(r'^chapter-([0-7])-[a-z]+(?:-offcenter)?-.+\.png$', scope_id)
+            if match is None:
+                raise ValueError('Malformed chapter consumer scope ID: ' + scope_id)
+            observed_chapters.add(int(match.group(1)))
+        if observed_chapters != set(range(8)):
+            raise ValueError('Current99 native frame scopes must cover all eight chapters: ' + name)
+        frames = run.get('frames')
+        if (type(frames) is not list or len(frames) != len(names)
+                or any(type(frame) is not dict or set(frame) != {
+                    'path', 'bytes', 'sha256', 'rgba_sha256', 'width', 'height'} for frame in frames)):
+            raise ValueError('Exact current99 frame inventory required: ' + name)
+        by_name = {Path(frame['path']).name: frame for frame in frames if type(frame) is dict}
+        if set(by_name) != set(names) or len(by_name) != len(frames):
+            raise ValueError('Current99 public PNG filenames differ from declared scopes: ' + name)
+        for state in report_frames:
+            if (set(state) != {'actor', 'actor_position', 'camera', 'chapter', 'file',
+                    'light_energy', 'physics_tick', 'player_foot', 'reduced_effects',
+                    'role', 'sha256', 'sprite_corners', 'sprite_visible'}
+                    or type(state['chapter']) is not int or state['chapter'] not in range(8)
+                    or type(state['actor']) is not str or type(state['role']) is not str
+                    or type(state['physics_tick']) is not int
+                    or type(state['light_energy']) not in (int, float)
+                    or type(state['sprite_visible']) is not bool
+                    or type(state['reduced_effects']) is not bool
+                    or type(state['sprite_corners']) is not list
+                    or not _valid_hash99(state['sha256'])):
+                raise ValueError('Malformed actual current99 producer state row: ' + name)
+            filename = state['file']
+            scope_match = re.match(r'^chapter-([0-7])-([a-z]+)(?:-offcenter)?-.+\.png$', filename)
+            if (scope_match is None or int(scope_match.group(1)) != state['chapter']
+                    or scope_match.group(2) != state['role']):
+                raise ValueError('Current99 frame state differs from its chapter/role scope: ' + filename)
+            frame = by_name[filename]
+            expected_path = PREFIX99 + f'frames/{name}/' + filename
+            _validate_row99({key: frame.get(key) for key in ('path', 'bytes', 'sha256')}, expected_path)
+            if (type(frame) is not dict or frame['sha256'] != state['sha256']
+                    or type(frame.get('width')) is not int or frame['width'] != 640
+                    or type(frame.get('height')) is not int or frame['height'] != 360
+                    or not _valid_hash99(frame.get('rgba_sha256'))
+                    or frame['sha256'] in old_pixels or frame['rgba_sha256'] in old_pixels):
+                raise ValueError('Historical97 pixels or malformed current99 frame refused: ' + filename)
+            data = record(root, {key: frame[key] for key in ('path', 'bytes', 'sha256')})
+            from io import BytesIO
+            from PIL import Image
+            with Image.open(BytesIO(data)) as decoded:
+                if (decoded.format != 'PNG' or decoded.size != (640, 360)
+                        or getattr(decoded, 'n_frames', 1) != 1
+                        or sha(decoded.convert('RGBA').tobytes()) != frame['rgba_sha256']):
+                    raise ValueError('Current99 PNG/RGBA content mismatch: ' + filename)
+            if frame['path'] in all_frame_names:
+                raise ValueError('Duplicate current99 public frame path')
+            all_frame_names.add(frame['path'])
+    # A strict owned output closure makes omissions and unexpected artifacts visible.
+    expected_files = {SOURCE99.removeprefix(PREFIX99), RECEIPT99.removeprefix(PREFIX99),
+        *[f'provenance/{run_id}-{kind}.json' for run_id in REQUIRED99_PRODUCERS
+          for kind in ('report', 'supervision', 'native-identity')],
+        *[item['snapshot']['path'].removeprefix(PREFIX99)
+          for rows in contract['historical_consumer_sources'].values() for item in rows
+          if item['snapshot']['path'].startswith(PREFIX99)],
+        *[path.removeprefix(PREFIX99) for path in all_frame_names]}
+    folder = Path(root) / PREFIX99
+    observed_files = set()
+    if not folder.is_dir() or folder.is_symlink():
+        raise ValueError('Current99 public evidence directory required')
+    for path in folder.rglob('*'):
+        if path.is_symlink():
+            raise ValueError('Symlink current99 public evidence refused')
+        if path.is_file():
+            observed_files.add(path.relative_to(folder).as_posix())
+        elif not path.is_dir():
+            raise ValueError('Nonregular current99 public evidence refused')
+    if observed_files != expected_files:
+        raise ValueError('Unexpected/missing current99 public evidence file membership')
+    return receipt
+
+
+def qualify99(root):
+    """Complete current99 source/output/supervision join; remains closed until pins exist."""
+    contract, parent_receipt, parent_contract, parent_row = _source99_context(root)
+    if not _valid_hash99(RECEIPT99_SHA):
+        raise ValueError('v099 current-consumer receipt hash remains unpinned pending fresh native collection')
+    raw = read_resident(root, RECEIPT99)
+    if sha(raw) != RECEIPT99_SHA:
+        raise ValueError('Exact pinned v099 current-consumer receipt required')
+    source_raw = read_resident(root, SOURCE99)
+    source_row = {'path': SOURCE99, 'bytes': len(source_raw), 'sha256': sha(source_raw)}
+    receipt = json.loads(raw)
+    validate_receipt99_document(root, receipt, contract, parent_receipt, source_row, parent_row)
+    value = {**receipt,
+             'historical_consumer_sources': contract['historical_consumer_sources']}
+    if not qualified99_generation99(value):
+        raise ValueError('Exact current99 result shape and hard pins required')
+    return value
+
+
+def qualified99_generation99(value):
+    """Result-shape gate only; consumers MUST call full qualify99 first."""
+    if (not _valid_hash99(SOURCE99_SHA) or not _valid_hash99(RECEIPT99_SHA)
+            or type(value) is not dict
+            or value.get('schema') != 'null-choir-exact-current-art-consumers-v0099-v1'
+            or value.get('status') != 'CAPTURED_PENDING_INDEPENDENT_REVIEW'
+            or type(value.get('source_contract')) is not dict
+            or value['source_contract'].get('sha256') != SOURCE99_SHA
+            or value.get('scope') != SCOPE99_RECEIPT or 'qualified' in value):
+        return False
+    current = value.get('current_sources')
+    if type(current) is not dict or not set(REQUIRED99_CONSUMER_SOURCES) <= set(current):
+        return False
+    histories = value.get('historical_consumer_sources')
+    if type(histories) is not dict or set(histories) != set(REQUIRED99_CONSUMER_SOURCES):
+        return False
+    try:
+        for path in REQUIRED99_CONSUMER_SOURCES:
+            _validate_row99(current[path], path)
+            rows = histories[path]
+            if type(rows) is not list or not rows:
+                return False
+            for item in rows:
+                if (type(item) is not dict or set(item) != {'origin', 'origin_row', 'snapshot'}
+                        or item['origin'] not in ('v097_current', 'v097_historical96')):
+                    return False
+                _validate_row99(item['origin_row'], item['origin_row'].get('path'))
+                _validate_row99(item['snapshot'], item['snapshot'].get('path'))
+    except (TypeError, ValueError, AttributeError):
+        return False
+    return True
+
+
+def qualified99_historical_source(value, relative, expected_sha):
+    """Select an exact retained Main/Level predecessor row for a legacy bridge."""
+    if relative not in REQUIRED99_CONSUMER_SOURCES or not _valid_hash99(expected_sha):
+        raise ValueError('Only exact v099 Main/Level predecessor sources are supported')
+    candidates = value.get('historical_consumer_sources', {}).get(relative)
+    if type(candidates) is not list:
+        raise ValueError('Exact historical v097 consumer source snapshots required')
+    matches = [item['snapshot'] for item in candidates
+               if type(item) is dict and type(item.get('snapshot')) is dict
+               and item['snapshot'].get('sha256') == expected_sha]
+    if len(matches) != 1:
+        raise ValueError('Only one exact retained historical Main/Level source is supported')
+    return matches[0]
+
+
+def _build_iteration99(root):
+    raw = read_resident(root, 'game/scripts/build_info.gd').decode('utf-8')
+    values = re.findall(r'(?m)^const BUILD_ITERATION\s*=\s*([0-9]+)\s*$', raw)
+    return len(values) == 1 and values[0] == '99'
+
 
 
 # Do not let mocked/custom validation poison or bypass canonical audits. This

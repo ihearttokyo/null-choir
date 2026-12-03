@@ -279,7 +279,7 @@ func check_persistence() -> bool:
 	await game.continue_campaign()
 	freeze()
 	await settle()
-	if not expect(restored_group(group,dead_id) and game.state.health == health and game.state.ammo == ammo and game.state.to_dict().version == 1,"Continue preserves activated survivors, dead IDs and valid older over-cap ammo without a save migration"): return false
+	if not expect(restored_group(group,dead_id) and game.state.health == health and game.state.ammo == ammo and game.state.to_dict().version == 3,"Continue preserves activated survivors, dead IDs and valid older over-cap ammo in the current schema"): return false
 	if not expect(game.message == ("ELLIS MARR / RECOVERY TECHNICIAN\n" if game.state.level_index == 0 else "")+game.level.layout.data.mission and light_state(group.cue.light_ids) == lights,"Continue restores lighting silently rather than replaying the encounter cue"): return false
 	await game.restart_level()
 	freeze()

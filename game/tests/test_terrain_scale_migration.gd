@@ -1,5 +1,8 @@
 extends "res://tests/test_actor_snapshot_trust.gd"
 
+const REVISIONLESS_SAVE_VERSION = 1
+const NEUTRAL_INTAKE_MACHINERY = {"version":1,"machines":{"skin_bell":{"mode":"coupled","operated":false},"siphon_heart":{"mode":"recirculate","operated":false}}}
+
 func run() -> void:
     var fixture = OS.get_environment("NULL_CHOIR_TERRAIN_FIXTURE_ROOT")
     var home = fixture.get_base_dir().get_base_dir()+"/home"
@@ -45,6 +48,7 @@ func run() -> void:
             write_map(path,source_text)
             quit(1)
             return
+        encode_revisionless_save(document)
         var state = Campaign.new()
         var prepared: bool = state.from_dict(document)
         expect(prepared,"Legacy actor-bearing staged document is valid before scale edit")
@@ -57,6 +61,7 @@ func run() -> void:
         state.ammo[1] = 37
         state.mark_checkpoint("entry",state.position)
         document = state.to_dict()
+        encode_revisionless_save(document)
         document.checkpoint.health = 81
         document.checkpoint.ammo[1] = 44
         document.level_start.health = 97
@@ -104,6 +109,7 @@ func run() -> void:
                 if field in ["version","position","actors","checkpoint","level_start"]: continue
                 expect(a[field]==b[field],"Rescale preserves original resource "+envelope+" "+field)
             expect(b.floor_revision==1,"Rescale labels every migrated envelope")
+            expect(b.intake_machinery==NEUTRAL_INTAKE_MACHINERY,"Revisionless save initializes neutral Intake machinery in every envelope")
             for pair_index in range(2):
                 var pair = [a.position,b.position] if pair_index==0 else [a.actors[0].position,b.actors[0].position]
                 var old_cell = [pair[0][0]/old_layout.data.cell_size,pair[0][2]/old_layout.data.cell_size]
@@ -130,6 +136,14 @@ func run() -> void:
     print("TERRAIN_SCALE_RESULT ",JSON.stringify({"difficulties":3,"envelopes_each":3,"native_floor_rays":rays,"old_cell_size":4,"new_cell_size":3,"failures":failures}))
     if failures==0: print("PASS terrain scale migration native codec and floor collision; not traversal/GPU/packed acceptance")
     quit(0 if failures==0 else 1)
+
+func encode_revisionless_save(document: Dictionary) -> void:
+    # A revisionless floor is schema 1, even when production actor setup and
+    # resource normalization use today's writer. That writer now emits schema 3
+    # and includes a machine book that a legitimate historical image cannot own.
+    document.version = REVISIONLESS_SAVE_VERSION
+    for snapshot in [document,document.checkpoint,document.level_start]:
+        snapshot.erase("intake_machinery")
 
 func write_map(path: String, text: String) -> void:
     var file = FileAccess.open(path,FileAccess.WRITE)

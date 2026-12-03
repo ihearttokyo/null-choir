@@ -1,0 +1,999 @@
+{
+  "schema": "null-choir-intake-native-tiled-render-v1",
+  "status": "NATIVE_TILES_RENDERED_AND_STITCHED",
+  "render_size": [
+    8192,
+    4608
+  ],
+  "resolution_percentage": 100,
+  "render_engine": "CYCLES",
+  "device": "CPU",
+  "threads": 2,
+  "samples": 16,
+  "denoising": true,
+  "grid": [
+    4,
+    4
+  ],
+  "core_tile_size": [
+    2048,
+    1152
+  ],
+  "interior_edge_overscan_native_pixels": 128,
+  "tile_count": 16,
+  "tile_records": [
+    {
+      "tile_index": 0,
+      "core_bbox_pixel_xyxy": [
+        0,
+        0,
+        2048,
+        1152
+      ],
+      "raw_bbox_pixel_xyxy": [
+        0,
+        0,
+        2176,
+        1280
+      ],
+      "requested_raw_size": [
+        2176,
+        1280
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          0,
+          0,
+          2176,
+          1280
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          0,
+          0,
+          2176,
+          1280
+        ],
+        "normalized_border_xyxy": [
+          0.0,
+          0.0,
+          0.265625,
+          0.2777777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2176,
+        1280
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-00-native-exr.exr",
+      "bytes": 31958771,
+      "sha256": "bef21f7a2c0f9ebffef47bd37ba86042f3c1c3fde2ab88804b8703c568adf051",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 1,
+      "core_bbox_pixel_xyxy": [
+        2048,
+        0,
+        4096,
+        1152
+      ],
+      "raw_bbox_pixel_xyxy": [
+        1920,
+        0,
+        4224,
+        1280
+      ],
+      "requested_raw_size": [
+        2304,
+        1280
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          1920,
+          0,
+          4224,
+          1280
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          1920,
+          0,
+          4224,
+          1280
+        ],
+        "normalized_border_xyxy": [
+          0.234375,
+          0.0,
+          0.515625,
+          0.2777777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2304,
+        1280
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-01-native-exr.exr",
+      "bytes": 33811689,
+      "sha256": "6c95744bda84366208f09174eaccb59a0b429770fbfde13c119f7667008a21b7",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 2,
+      "core_bbox_pixel_xyxy": [
+        4096,
+        0,
+        6144,
+        1152
+      ],
+      "raw_bbox_pixel_xyxy": [
+        3968,
+        0,
+        6272,
+        1280
+      ],
+      "requested_raw_size": [
+        2304,
+        1280
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          3968,
+          0,
+          6272,
+          1280
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          3968,
+          0,
+          6272,
+          1280
+        ],
+        "normalized_border_xyxy": [
+          0.484375,
+          0.0,
+          0.765625,
+          0.2777777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2304,
+        1280
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-02-native-exr.exr",
+      "bytes": 33835351,
+      "sha256": "c991a03990263fe0c017ca5b2a3743cfc7516f55dee02d32c6c23d2bf57f2d43",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 3,
+      "core_bbox_pixel_xyxy": [
+        6144,
+        0,
+        8192,
+        1152
+      ],
+      "raw_bbox_pixel_xyxy": [
+        6016,
+        0,
+        8192,
+        1280
+      ],
+      "requested_raw_size": [
+        2176,
+        1280
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          6016,
+          0,
+          8192,
+          1280
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          6016,
+          0,
+          8192,
+          1280
+        ],
+        "normalized_border_xyxy": [
+          0.734375,
+          0.0,
+          1.0,
+          0.2777777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2176,
+        1280
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-03-native-exr.exr",
+      "bytes": 31931048,
+      "sha256": "c2380e908fee5faeee5bffc719ec93939519d6f042206ccb45789a5c19dc2473",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 4,
+      "core_bbox_pixel_xyxy": [
+        0,
+        1152,
+        2048,
+        2304
+      ],
+      "raw_bbox_pixel_xyxy": [
+        0,
+        1024,
+        2176,
+        2432
+      ],
+      "requested_raw_size": [
+        2176,
+        1408
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          0,
+          1024,
+          2176,
+          2432
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          0,
+          1024,
+          2176,
+          2432
+        ],
+        "normalized_border_xyxy": [
+          0.0,
+          0.2222222238779068,
+          0.265625,
+          0.5277777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2176,
+        1408
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-04-native-exr.exr",
+      "bytes": 35248497,
+      "sha256": "6bda22eb1ac8f0c0d4446e8911611cf8e6c23816a2910f20d207d827a3ae4f49",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 5,
+      "core_bbox_pixel_xyxy": [
+        2048,
+        1152,
+        4096,
+        2304
+      ],
+      "raw_bbox_pixel_xyxy": [
+        1920,
+        1024,
+        4224,
+        2432
+      ],
+      "requested_raw_size": [
+        2304,
+        1408
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          1920,
+          1024,
+          4224,
+          2432
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          1920,
+          1024,
+          4224,
+          2432
+        ],
+        "normalized_border_xyxy": [
+          0.234375,
+          0.2222222238779068,
+          0.515625,
+          0.5277777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2304,
+        1408
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-05-native-exr.exr",
+      "bytes": 36071344,
+      "sha256": "ec4f6195085a4724e644f036ca4d039fd8f280289a43676a9d6da22d0df275b5",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 6,
+      "core_bbox_pixel_xyxy": [
+        4096,
+        1152,
+        6144,
+        2304
+      ],
+      "raw_bbox_pixel_xyxy": [
+        3968,
+        1024,
+        6272,
+        2432
+      ],
+      "requested_raw_size": [
+        2304,
+        1408
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          3968,
+          1024,
+          6272,
+          2432
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          3968,
+          1024,
+          6272,
+          2432
+        ],
+        "normalized_border_xyxy": [
+          0.484375,
+          0.2222222238779068,
+          0.765625,
+          0.5277777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2304,
+        1408
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-06-native-exr.exr",
+      "bytes": 36424868,
+      "sha256": "18828463584238f7c067d174e7c6b813dad24cb0d9357d48fd695ef87c2f1761",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 7,
+      "core_bbox_pixel_xyxy": [
+        6144,
+        1152,
+        8192,
+        2304
+      ],
+      "raw_bbox_pixel_xyxy": [
+        6016,
+        1024,
+        8192,
+        2432
+      ],
+      "requested_raw_size": [
+        2176,
+        1408
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          6016,
+          1024,
+          8192,
+          2432
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          6016,
+          1024,
+          8192,
+          2432
+        ],
+        "normalized_border_xyxy": [
+          0.734375,
+          0.2222222238779068,
+          1.0,
+          0.5277777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2176,
+        1408
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-07-native-exr.exr",
+      "bytes": 35255921,
+      "sha256": "5ec4f668da8d1bdcb112e8862f50524942f0b49592647e5ca7245ca8af277778",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 8,
+      "core_bbox_pixel_xyxy": [
+        0,
+        2304,
+        2048,
+        3456
+      ],
+      "raw_bbox_pixel_xyxy": [
+        0,
+        2176,
+        2176,
+        3584
+      ],
+      "requested_raw_size": [
+        2176,
+        1408
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          0,
+          2176,
+          2176,
+          3584
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          0,
+          2176,
+          2176,
+          3584
+        ],
+        "normalized_border_xyxy": [
+          0.0,
+          0.472222238779068,
+          0.265625,
+          0.7777777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2176,
+        1408
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-08-native-exr.exr",
+      "bytes": 34988500,
+      "sha256": "98d6b9582dad44c66089970bdeabc4703069800fd050dab1f9cfb5d671808979",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 9,
+      "core_bbox_pixel_xyxy": [
+        2048,
+        2304,
+        4096,
+        3456
+      ],
+      "raw_bbox_pixel_xyxy": [
+        1920,
+        2176,
+        4224,
+        3584
+      ],
+      "requested_raw_size": [
+        2304,
+        1408
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          1920,
+          2176,
+          4224,
+          3584
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          1920,
+          2176,
+          4224,
+          3584
+        ],
+        "normalized_border_xyxy": [
+          0.234375,
+          0.472222238779068,
+          0.515625,
+          0.7777777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2304,
+        1408
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-09-native-exr.exr",
+      "bytes": 35075487,
+      "sha256": "74dcd76f58c8339821a0acdb92dc2fe513f974302adebfa23ea82867dd11222c",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 10,
+      "core_bbox_pixel_xyxy": [
+        4096,
+        2304,
+        6144,
+        3456
+      ],
+      "raw_bbox_pixel_xyxy": [
+        3968,
+        2176,
+        6272,
+        3584
+      ],
+      "requested_raw_size": [
+        2304,
+        1408
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          3968,
+          2176,
+          6272,
+          3584
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          3968,
+          2176,
+          6272,
+          3584
+        ],
+        "normalized_border_xyxy": [
+          0.484375,
+          0.472222238779068,
+          0.765625,
+          0.7777777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2304,
+        1408
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-10-native-exr.exr",
+      "bytes": 36650645,
+      "sha256": "52fff9f83d7675669fe5f98ea0b8030f59d584b8662aba1c8df6d15985f2c5df",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 11,
+      "core_bbox_pixel_xyxy": [
+        6144,
+        2304,
+        8192,
+        3456
+      ],
+      "raw_bbox_pixel_xyxy": [
+        6016,
+        2176,
+        8192,
+        3584
+      ],
+      "requested_raw_size": [
+        2176,
+        1408
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          6016,
+          2176,
+          8192,
+          3584
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          6016,
+          2176,
+          8192,
+          3584
+        ],
+        "normalized_border_xyxy": [
+          0.734375,
+          0.472222238779068,
+          1.0,
+          0.7777777910232544
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2176,
+        1408
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-11-native-exr.exr",
+      "bytes": 34314504,
+      "sha256": "a7bfb4ec5b0034ee0ffc52e6c715fa7f037d96c3928653b378038d1929af9f0f",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 12,
+      "core_bbox_pixel_xyxy": [
+        0,
+        3456,
+        2048,
+        4608
+      ],
+      "raw_bbox_pixel_xyxy": [
+        0,
+        3328,
+        2176,
+        4608
+      ],
+      "requested_raw_size": [
+        2176,
+        1280
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          0,
+          3328,
+          2176,
+          4608
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          0,
+          3328,
+          2176,
+          4608
+        ],
+        "normalized_border_xyxy": [
+          0.0,
+          0.7222222685813904,
+          0.265625,
+          1.0
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2176,
+        1280
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-12-native-exr.exr",
+      "bytes": 26993345,
+      "sha256": "e15713436256e1f678125cfcb4411281dde50f49e979bc8e1bccbb188c6fae71",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 13,
+      "core_bbox_pixel_xyxy": [
+        2048,
+        3456,
+        4096,
+        4608
+      ],
+      "raw_bbox_pixel_xyxy": [
+        1920,
+        3328,
+        4224,
+        4608
+      ],
+      "requested_raw_size": [
+        2304,
+        1280
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          1920,
+          3328,
+          4224,
+          4608
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          1920,
+          3328,
+          4224,
+          4608
+        ],
+        "normalized_border_xyxy": [
+          0.234375,
+          0.7222222685813904,
+          0.515625,
+          1.0
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2304,
+        1280
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-13-native-exr.exr",
+      "bytes": 25926570,
+      "sha256": "e0c61fbf6bf9f1ab486fc4a84809733e5ca4624328410137da11be49926df426",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 14,
+      "core_bbox_pixel_xyxy": [
+        4096,
+        3456,
+        6144,
+        4608
+      ],
+      "raw_bbox_pixel_xyxy": [
+        3968,
+        3328,
+        6272,
+        4608
+      ],
+      "requested_raw_size": [
+        2304,
+        1280
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          3968,
+          3328,
+          6272,
+          4608
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          3968,
+          3328,
+          6272,
+          4608
+        ],
+        "normalized_border_xyxy": [
+          0.484375,
+          0.7222222685813904,
+          0.765625,
+          1.0
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2304,
+        1280
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-14-native-exr.exr",
+      "bytes": 25379257,
+      "sha256": "5ce678651e4c876093b4b0f66010d294ab05fe7b20264e6481d74fc83c488e07",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    },
+    {
+      "tile_index": 15,
+      "core_bbox_pixel_xyxy": [
+        6144,
+        3456,
+        8192,
+        4608
+      ],
+      "raw_bbox_pixel_xyxy": [
+        6016,
+        3328,
+        8192,
+        4608
+      ],
+      "requested_raw_size": [
+        2176,
+        1280
+      ],
+      "actual_border": {
+        "requested_pixel_bbox_xyxy": [
+          6016,
+          3328,
+          8192,
+          4608
+        ],
+        "actual_pixel_bbox_xyxy_from_scene_floats": [
+          6016,
+          3328,
+          8192,
+          4608
+        ],
+        "normalized_border_xyxy": [
+          0.734375,
+          0.7222222685813904,
+          1.0,
+          1.0
+        ]
+      },
+      "render_result_size_diagnostic": [
+        0,
+        0
+      ],
+      "decoded_exr_size": [
+        2176,
+        1280
+      ],
+      "decoded_exr_channels": 4,
+      "decoded_exr_float32": true,
+      "decoded_exr_colorspace": "Linear Rec.709",
+      "file": "tile-15-native-exr.exr",
+      "bytes": 27318997,
+      "sha256": "a87955e5933217116f44451ee25265999e65745663baf5bbd866206bac68092b",
+      "no_resample_or_blend": true,
+      "copied_core_pixel_count": 2359296,
+      "copied_pixel_rows": 1152
+    }
+  ],
+  "core_coverage_proof": {
+    "full_size": [
+      8192,
+      4608
+    ],
+    "tile_count": 16,
+    "core_pixel_area_sum": 37748736,
+    "full_pixel_area": 37748736,
+    "intersections": 0,
+    "every_final_pixel_copied_exactly_once": true
+  },
+  "packed_surface_textures": [
+    {
+      "name": "Foundry skin incised tissue",
+      "size": [
+        64,
+        64
+      ],
+      "packed_sha256": "64b7b99d73660c81e6153710ce70eb001be072efa3e4061aca4a861a7f0224b3",
+      "packed_file_bytes": 2902
+    },
+    {
+      "name": "NC V12 membrane albedo",
+      "size": [
+        1254,
+        1254
+      ],
+      "packed_sha256": "fc912523c0f2991a1a3ae111b02ee4c9184811263f2a7e0ba19cfa1886bcd23b",
+      "packed_file_bytes": 2664587
+    },
+    {
+      "name": "NC V12 myocardium albedo",
+      "size": [
+        1254,
+        1254
+      ],
+      "packed_sha256": "2d4126412fd5ce742567571ea9c0d0c0e05930fce752ef46906866d34e7279cb",
+      "packed_file_bytes": 3018926
+    },
+    {
+      "name": "Skin bell image-derived 512 atlas",
+      "size": [
+        512,
+        512
+      ],
+      "packed_sha256": "6ddbfaf63f61210cb22a670424b8b09ac1a8016225dcc956da279688aeac2c44",
+      "packed_file_bytes": 527051
+    }
+  ],
+  "stitched_images": [
+    {
+      "file": "intake-native-8192x4608.png",
+      "bytes": 137468043,
+      "sha256": "6deedddb554b21953696bf0ffb0a15361bcc4ea08aa6b886e154f27172061daf"
+    },
+    {
+      "file": "intake-linear-8192x4608.exr",
+      "bytes": 98890368,
+      "sha256": "f426683f6ae7f92666ba86bdb03a3041d53f64afb17c80778c115c531ee63ef0"
+    }
+  ],
+  "no_resize_or_resample": true,
+  "each_final_pixel_copied_exactly_once": true,
+  "elapsed_seconds": 1557.206,
+  "scope": "Native camera geometry render; source/editable master unchanged.",
+  "scene_file": "intake-master-v16.blend",
+  "scene_sha256": "a808d3f5c7d96615752500eb891af469f35bb72d01d0b260ce8e00c2a227ae9b",
+  "render_recipe_sha256": "02e88bbb2a8f9cb42088d44c4b6c9da0d134858f9b89c4c7657d8c308d49fa24",
+  "blender": "5.2.2 LTS",
+  "original_render_settings": {
+    "view_transform": "AgX",
+    "look": "None",
+    "exposure": 0.0,
+    "gamma": 1.0,
+    "camera_name": "NC Intake painting camera \u2014 v8 lower three-quarter nave"
+  },
+  "source_scene_saved_or_modified": false
+}

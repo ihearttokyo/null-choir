@@ -179,7 +179,11 @@ static func build(level: Node3D, layout, wall_material: Material) -> void:
 		level.add_child(root)
 		for material_index in range(materials.size()):
 			var mesh := MeshInstance3D.new()
-			mesh.mesh = chunks[key].tools[material_index].commit()
+			var render_surface: SurfaceTool = chunks[key].tools[material_index]
+			# Reuse equal render vertices (including their normals and UVs)
+			# without changing triangle order or the separate physics faces.
+			render_surface.index()
+			mesh.mesh = render_surface.commit()
 			mesh.material_override = materials[material_index]
 			root.add_child(mesh)
 		var collider := CollisionShape3D.new()
