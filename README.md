@@ -8,6 +8,22 @@ Original single-player cosmic-horror FPS for Apple Silicon Macs. Godot presents 
 
 [![NULL CHOIR: an occupied cathedral-city held by vast restraints above an abyss](https://raw.githubusercontent.com/ihearttokyo/null-choir/73a9990096ae6dc0b9f0c4c81f2a856ae88d2601/game/assets/art/title/pro-series-v2.jpg)](https://null-choir.jaymoney.chatgpt.site)
 
+[Download Null Choir v0.099 for Apple Silicon](https://github.com/ihearttokyo/null-choir/releases/download/v0.099/Null-Choir-v0.099.zip). **A work-in-progress update, not a completed campaign.** Requires macOS 14 or newer. Developer ID-signed, Apple-notarized and stapled; packed-resource checks and Gatekeeper passed on the release Mac. Keep system security protections enabled.
+
+Archive size: **297,709,696 bytes** · SHA-256: `0d04b4c2a6f5cca3617bd1d80fcc1843c9cb28c78bfa058f64ea1a375d885b09`
+
+PCK SHA-256: `15411dfdf9c7bea1b0489e7adace01200db66b1a17691a062227249c2445febd`
+
+[Exact export source](https://github.com/ihearttokyo/null-choir/tree/77a80921c510e627f4abdf3825ae978234651c3b/game) · [v0.099 release details](docs/releases/v0.099.md)
+
+### What changed in v0.099
+
+- **The Red Door:** New Campaign starts with Mara's emergency call and a rescue. The service bay has a new editable Blender scene, an original score, localized work lights and captioned dialogue. Continue still goes to your saved game.
+- **Closer, cheaper reservoirs:** Close inspections use less CPU work without changing finite stock or use distance. Wall and sprite hit checks preserve the intended collision and visible hit choices.
+- **Fast by default:** No Shift sprint or slow-walk modifier. The short arranged native runs reached a minimum 42.72 fps 1% low; sustained play was not measured.
+
+### v0.097 rollback and verification
+
 [Download Null Choir v0.097 for Apple Silicon](https://github.com/ihearttokyo/null-choir/releases/download/v0.097/Null-Choir-v0.097.zip). **A work-in-progress update, not a completed campaign.** Requires macOS 14 or newer. Developer ID-signed and Apple-notarized; stapled, packed-resource qualified and verified by codesign, stapler and Gatekeeper on the release Mac. Keep system security protections enabled.
 
 Archive size: **295,900,142 bytes** · SHA-256: `d673e789d85ae67ea0590f85843c6380bad497c919bc799874591dacd5ea22d8`
@@ -107,7 +123,7 @@ This is a work-in-progress update, not a completed Alpha 4 or full-goal release.
 
 **Development roadmap:** [Major feature priorities and current work](docs/MAJOR-FEATURE-PRIORITIES.md). This is the maintained backlog and acceptance/release register. Agents and contributors start with [AGENTS.md](AGENTS.md); the roadmap distinguishes delivered features from prototypes, local candidates and unfinished requirements.
 
-**Current release: Null Choir v0.097.** The exact package and shipping source snapshot are linked above. Source and feature-evidence details are in the release notes; matching package qualification is recorded separately. This remains a work-in-progress game: full-campaign balance, human play and sustained performance are not certified.
+**Current release: Null Choir v0.099.** The exact package and shipping source snapshot are linked above. Source and feature-evidence details are in the release notes; matching package qualification is recorded separately. This remains a work-in-progress game: full-campaign balance, human play and sustained performance are not certified.
 
 The source contains eight authored maps, offline selected Suno recordings, finite sprite-aware combat and saved campaign recovery. The retained Preview 06.1 release introduced the forward-aiming native Rivet Pistol and live Pixel Music Garden; v0.097 retains them, Preview 06's eight gate assemblies, chapter art and the Ossuary crossing. Original authoring sources and earlier assets remain preserved; the broader campaign and art roadmap remain in progress.
 
