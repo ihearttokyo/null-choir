@@ -512,7 +512,10 @@ func take_damage(amount: int, source: Node3D, context: Dictionary = {}) -> void:
 	if not _current_map(): return
 	if source != self and _valid_target(source) and source.get_parent() == game.level: target = source
 	if hp == 0:
-		if game.has_method("earned_defeated") and not game.earned_defeated(self): return
+		var defeat_committed: bool = false
+		if game.has_method("earned_defeated"):
+			if not game.earned_defeated(self): return
+			defeat_committed = true
 		_committed_variant = -1
 		_released = false
 		telegraph_time = 0
@@ -524,6 +527,7 @@ func take_damage(amount: int, source: Node3D, context: Dictionary = {}) -> void:
 		collision_mask = 0
 		velocity = Vector3.ZERO
 		if not id in game.state.removed: game.state.removed.append(id)
+		if defeat_committed: _try_combat_relay(source)
 		if game.has_method("guardian_defeated"): game.guardian_defeated(self)
 		_event("death")
 	elif telegraph_time > 0 and _counter_time <= 0:
@@ -542,6 +546,20 @@ func take_damage(amount: int, source: Node3D, context: Dictionary = {}) -> void:
 	# an additional authored consequence, never the condition for interruption.
 	if _current_map() and game.playing and hp > 0:
 		_try_worker_clutch(source,context)
+
+func _try_combat_relay(source: Node3D) -> void:
+	if kind not in ["crawler","worker"] or not champion.is_empty() or not _summon_owner_id.is_empty(): return
+	if not _current_map() or not game.playing or not is_instance_valid(source): return
+	var current_player: Variant = game.get("player")
+	if not current_player is Node3D or source != current_player or source.get_parent() != game.level: return
+	var distance: float = source.global_position.distance_to(global_position)
+	if not is_finite(distance) or distance > 5.0: return
+	var layout: Variant = game.level.get("layout")
+	if not layout is Object or not is_instance_valid(layout): return
+	var data: Variant = layout.get("data")
+	if not data is Dictionary or data.get("id","") not in ["intake","foundry"]: return
+	if source.has_method("prime_combat_relay"):
+		source.call("prime_combat_relay")
 
 func _try_worker_clutch(source: Node3D, context: Dictionary) -> void:
 	if kind != "worker" or _worker_clutch_spent or hp <= 0: return

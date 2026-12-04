@@ -57,6 +57,10 @@ func _ready() -> void:
 	_label("SupplyPrompt",Rect2(96,225,448,24),10,HORIZONTAL_ALIGNMENT_CENTER)
 	_label("InteractionPrompt",Rect2(128,250,384,32),12,HORIZONTAL_ALIGNMENT_CENTER)
 	_label("InteractionBinding",Rect2(96,286,448,30),11,HORIZONTAL_ALIGNMENT_CENTER)
+	var relay_label := _label("RelayTimer",Rect2(552,299,80,14),8,HORIZONTAL_ALIGNMENT_RIGHT)
+	relay_label.add_theme_color_override("font_color",AMBER)
+	relay_label.text = "FOLLOW-THRU READY"
+	relay_label.visible = false
 	message_label = _label("Transmission",Rect2(16,64,608,68),12)
 	survey = Survey.new()
 	survey.game = game
@@ -113,6 +117,23 @@ func draw_state() -> Dictionary:
 		seal_text.append(str(key).to_upper()+(" [+]" if owned else " [-]"))
 		if owned: recovered += 1
 	var objective = "RECOVER SEALS %d/%d" % [recovered,required.size()] if recovered < required.size() else "OPEN GATE" if closed_gate else "BREAK THE RESTRAINT" if pending_manifestation else "REACH DESCENT"
+	var seal_state_text: String = "  ".join(seal_text)
+	var early_intake: bool = state.level_index == 0 and data.get("id","") == "intake"
+	var early_foundry: bool = state.level_index == 1 and data.get("id","") == "foundry"
+	if early_intake:
+		if recovered < required.size():
+			objective = "RESCUE MARA AT THE SERVICE LIFT"
+			seal_state_text = "TWO SEALS OPEN THE LIFT\n"+seal_state_text
+		elif closed_gate:
+			objective = "OPEN THE SERVICE LIFT FOR MARA"
+	elif early_foundry:
+		if recovered < required.size():
+			objective = "OVERRIDE THE FALSE ORDER"
+			var blood_mark: String = "+" if "blood" in state.keys else "-"
+			var ivory_mark: String = "+" if "ivory" in state.keys else "-"
+			seal_state_text = "FURNACE WEST: BLOOD ["+blood_mark+"]  CRUCIBLE EAST: IVORY ["+ivory_mark+"]\nFIRST SEAL WAKES THAT SIDE'S RETURN"
+		elif closed_gate:
+			objective = "OPEN THE EXIT GATE"
 	var boss: Dictionary = {}
 	for actor in game.enemies:
 		if is_instance_valid(actor) and actor._current_map() and actor.active and actor.hp > 0 and actor.kind in ["nursery_warden","choir_avatar"]:
@@ -149,7 +170,7 @@ func draw_state() -> Dictionary:
 	var capacity: int = profile.get("max_ammo",0)
 	return {"arsenal":arsenal,"seals":seals,"discovery":discovery,"progress":progress,"boss":boss,
 		"title":"%02d/08  %s" % [state.level_index+1,data.title],
-		"objective":objective,"seal_text":"  ".join(seal_text),
+		"objective":objective,"seal_text":seal_state_text,"early_foundry":early_foundry,
 		"discovery_text":("RECORD RECOVERED" if discovery else "RECORD UNREAD")+"  //  %d/8" % state.discoveries.size(),
 		"progress_text":"RECORDS %d/8" % state.discoveries.size(),
 		"health":state.health,"armor":state.armor,"weapon_name":profile.name,
@@ -162,12 +183,16 @@ func _font_color(label: Label, color: Color) -> void:
 	if label.get_theme_color("font_color") != color:
 		label.add_theme_color_override("font_color",color)
 
+func _font_size(label: Label, size: int) -> void:
+	if label.get_theme_font_size("font_size") != size:
+		label.add_theme_font_size_override("font_size",size)
+
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree(): return
 	view = draw_state()
 	var active: bool = not view.is_empty() and game.playing
 	for id in labels:
-		if id not in ["SupplyPrompt","InteractionPrompt","InteractionBinding","BossTitle","BossHealth","BossPhase","Transmission"]:
+		if id not in ["SupplyPrompt","InteractionPrompt","InteractionBinding","BossTitle","BossHealth","BossPhase","Transmission","RelayTimer"]:
 			labels[id].visible = active
 	if not view.is_empty():
 		labels.LevelTitle.text = view.title
@@ -175,6 +200,7 @@ func _process(_delta: float) -> void:
 		labels.RecoveryProgress.text = view.progress_text
 		labels.Objective.text = view.objective
 		labels.SealState.text = view.seal_text
+		_font_size(labels.SealState,9 if view.get("early_foundry",false) else 10)
 		labels.BossTitle.text = view.boss.get("name","")
 		labels.BossHealth.text = "%d / %d" % [view.boss.hp,view.boss.max_hp] if not view.boss.is_empty() else ""
 		labels.BossPhase.text = "RUPTURE" if view.boss.get("phase",0) > 0 else "MANIFEST"
@@ -202,6 +228,10 @@ func _process(_delta: float) -> void:
 	labels.SupplyPrompt.text = supply.get("text","")+" / "+supply.get("binding","") if not supply.is_empty() else ""
 	labels.SupplyPrompt.visible = active and not supply.is_empty()
 	for id in ["BossTitle","BossHealth","BossPhase"]: labels[id].visible = active and not view.get("boss",{}).is_empty()
+	var relay_seconds: float = 0.0
+	if active and game.state.level_index < 2 and is_instance_valid(game.player) and game.player.has_method("combat_relay_seconds"):
+		relay_seconds = float(game.player.call("combat_relay_seconds"))
+	labels.RelayTimer.visible = active and not game.get_tree().paused and is_finite(relay_seconds) and relay_seconds > 0.0
 	message_label.text = game.message if game.message_time > 0 else ""
 	message_label.visible = not message_label.text.is_empty()
 	message_label.position = Vector2(16,100 if not view.get("boss",{}).is_empty() else 64) if active else Vector2(16,324)

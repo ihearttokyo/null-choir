@@ -388,10 +388,12 @@ func start_level() -> void:
 		if "encounter:"+group.id in state.removed: level.apply_encounter_cue(group,true)
 	damage_flash = 0
 	hit_flash = 0
-	message = ("ELLIS MARR / RECOVERY TECHNICIAN\n" if state.level_index == 0 else "")+level.layout.data.mission
+	message = level.layout.data.mission
 	message_time = 7
+	if fresh_entry and state.level_index == 0:
+		notify("MARA / EMERGENCY CHANNEL\nI'm heading for the lift. Get both seals and open the gate. I'll meet you on the other side.",10)
 	if fresh_entry and state.level_index == 1:
-		notify("MARA / RADIO\nI made it to the lift. Someone on the radio just used your voice to order the Foundry to unseal its machine.",12)
+		notify("MARA / RADIO\nI'm in the lift. The voice using your name ordered an unseal. Silence either feed first: Furnace left, Crucible right. Taking its seal wakes that return passage.",12)
 	if state.health <= 0:
 		show_recovery()
 		return
@@ -675,6 +677,11 @@ func collect_key(id: String) -> void:
 			if not SealGuardians.available(state,spec): return
 			for guardian in spec.get("requires_defeated",[]):
 				if not guardian in state.removed: return
+			var first_foundry_seal: bool = (
+				level.layout.data.id == "foundry"
+				and not ("blood" in state.keys or "ivory" in state.keys)
+				and spec.key in ["blood","ivory"]
+			)
 			if not spec.key in state.keys: state.keys.append(spec.key)
 			state.removed.append(id)
 			if spec.has("seal_bearer"):
@@ -683,7 +690,12 @@ func collect_key(id: String) -> void:
 			level.refresh_machine_lights()
 			level.refresh_gate_presentations()
 			if effects != null: effects.play("seal_release",-6)
-			notify(spec.text)
+			if first_foundry_seal:
+				var return_group := "foundry_furnace_return" if spec.key == "blood" else "foundry_crucible_return"
+				activate_encounter(return_group)
+				notify("BLOOD SEAL / FURNACE RETURN IS LIVE\nThe Crucible still holds the Ivory seal." if spec.key == "blood" else "IVORY SEAL / CRUCIBLE RETURN IS LIVE\nThe Furnace still holds the Blood seal.",7)
+			else:
+				notify(spec.text)
 			return
 
 func collect_pickup(id: String) -> void:
@@ -1107,11 +1119,28 @@ func _show_descent_intermission() -> void:
 		illustration_toggle.add_theme_font_size_override("font_size", 12)
 		illustration_toggle.pressed.connect(_toggle_restored_illustration.bind(illustration_toggle, cleared_index))
 		menu.add_child(illustration_toggle)
-	var dispatch := "Depth %02d restored.\nFollow the gold route.\nYOU ARE HERE marks your next descent.\n\nWorld illustration, not a floor plan." % state.level_index
-	if state.level_index == 1:
-		dispatch = "MARA / EMERGENCY CHANNEL\nI worked my leg loose. Once you opened the gate, I made it to the service lift. I’m in the lift now.\n\nSomeone on the radio used your voice to order the Foundry crew to unseal its machine. The call came from below us. Get to the Foundry before they open it."
+	var dispatch := _descent_dispatch(state.level_index)
 	_record_body(dispatch)
 	menu.get_child(menu.get_child_count()-1).custom_minimum_size.y = 96
+
+func _descent_dispatch(next_depth: int) -> String:
+	# Short playable handoffs; the records still own the revelations and ending.
+	match next_depth:
+		1:
+			return "MARA / EMERGENCY CHANNEL\nI worked my leg loose. Once you opened the gate, I made it to the service lift. I’m in the lift now.\n\nSomeone on the radio used your voice to order the Foundry crew to unseal its machine. The call came from below us. Get to the Foundry before they open it."
+		2:
+			return "MARA / RADIO\nThe false call came up the air line. Follow it into the Processional. If you find the original breath part, keep it. Don't answer the return signal."
+		3:
+			return "ELLIS / FIELD LOG\nThe signal repeats even when I don't speak. The Reliquary indexes every channel. I need to know who's on the other end before I answer."
+		4:
+			return "MARA / RADIO\nThe same order is going to the Nursery. Their graphs may show what these repairs are doing. Take a copy if you see one."
+		5:
+			return "ELLIS / FIELD LOG\nThe carrier route begins in the Ossuary. Follow it. I want an original load tag, not another amended order."
+		6:
+			return "MARA / RADIO\nI found the Inversion bay on the lift diagram. If the channel gives you coordinates, compare them with the markings on the clamps."
+		7:
+			return "ELLIS / FIELD LOG\nThe line ends at the Heart. Find the first restraint log if it's still here. I want to read what they were trying to hold, in their own words."
+	return ""
 
 func _toggle_restored_illustration(button: Button, cleared_index: int) -> void:
 	# The next level is CURRENT, not earned: only the last CLEARED row may open.

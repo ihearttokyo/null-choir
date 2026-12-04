@@ -31,7 +31,10 @@ var _repeater_spread: float:
 		if game != null: game.state.repeater_heat = clampf(value,0.0,0.07)
 var _visual_sequence: Array[int] = [0,0,0,0,0,0]
 var active_play_time: float = 0.0
+var _combat_relay_remaining: float = 0.0
+var _combat_relay_primed: bool = false
 var _last_shots: Array[float] = [-INF,-INF,-INF,-INF,-INF,-INF]
+var _repeat_release_intervals: Array[float] = [0.0,0.0,0.0,0.0,0.0,0.0]
 var _repeat_weapon: int = -1
 var _fire_pressed: bool = false
 var _weapon_intent: int = -1
@@ -90,6 +93,9 @@ func _physics_process(delta: float) -> void:
 	var held := Input.is_action_pressed("fire") and not _fire_release_required
 	if _repeat_weapon >= 0 and (not held or _repeat_weapon != game.state.weapon): _end_repeat()
 	active_play_time += delta
+	if _combat_relay_primed:
+		_combat_relay_remaining = maxf(0.0,_combat_relay_remaining-delta)
+		if _combat_relay_remaining <= 0.0: _combat_relay_primed = false
 	for index in range(weapon_cooldowns.size()):
 		var remaining := weapon_cooldowns[index]-delta
 		weapon_cooldowns[index] = remaining if index == _repeat_weapon and held else maxf(0,remaining)
@@ -160,6 +166,15 @@ func shot_age(index: int = -1) -> float:
 	if index < 0: index = game.state.weapon
 	return active_play_time-_last_shots[index]
 
+func combat_relay_seconds() -> float:
+	return _combat_relay_remaining if _combat_relay_primed else 0.0
+
+func prime_combat_relay() -> void:
+	if not _current_map() or not game.playing or game.state.health <= 0: return
+	# A second close defeat refreshes the same single charge; it never stacks.
+	_combat_relay_remaining = 3.0
+	_combat_relay_primed = true
+
 func last_shot_sequence(index: int = -1) -> int:
 	return _visual_sequence[game.state.weapon if index < 0 else index]
 
@@ -172,7 +187,9 @@ func weapon_frame() -> int:
 func _end_repeat() -> void:
 	if _repeat_weapon < 0: return
 	var index := _repeat_weapon
-	weapon_cooldowns[index] = maxf(weapon_cooldowns[index],WEAPONS[index].interval-shot_age(index))
+	var minimum_recovery: float = _repeat_release_intervals[index]
+	if minimum_recovery <= 0.0: minimum_recovery = WEAPONS[index].interval
+	weapon_cooldowns[index] = maxf(weapon_cooldowns[index],minimum_recovery-shot_age(index))
 	_repeat_weapon = -1
 
 func cancel_actions() -> void:
@@ -209,6 +226,7 @@ func fire() -> bool:
 		return false
 	if cooldown > 0: return false
 	# Same accepted-fire transaction as ammo/cooldown, before reentrant callbacks.
+	var relay_recock := _combat_relay_primed and _combat_relay_remaining > 0.0
 	var sequence: int = game.state.shot_sequence[index]
 	game.state.shot_sequence[index] = (sequence+1)%Variation.PERIOD
 	_visual_sequence[index] = sequence
@@ -222,7 +240,12 @@ func fire() -> bool:
 		if recovery <= 0:
 			recovery = weapon.interval-fposmod(-cooldown,weapon.interval)
 		if is_zero_approx(recovery): recovery = weapon.interval
+	if relay_recock: recovery *= 0.75
+	_repeat_release_intervals[index] = recovery if relay_recock else weapon.interval
 	cooldown = recovery
+	if relay_recock:
+		_combat_relay_primed = false
+		_combat_relay_remaining = 0.0
 	_last_shots[index] = active_play_time
 	_repeat_weapon = index if held else -1
 	shot_flash = 0.12
