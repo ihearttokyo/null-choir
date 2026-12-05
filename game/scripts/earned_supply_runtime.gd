@@ -1,6 +1,7 @@
 extends RefCounted
 ## Main-thread runtime adapter. Authority is Campaign primitive state, not markers.
 const Supply = preload("res://scripts/earned_supplies.gd")
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
 var _scene: Node3D
 var _observer: CharacterBody3D
 var _last: Vector3
@@ -254,18 +255,14 @@ func refresh(game) -> void:
 			return
 		_markers[station.id]=game.level.healing_stations[station.id].root
 	var grants := Supply.grant_map(Supply.chapter(game.level.layout))
-	var equipped: Dictionary = {}
-	for grant in grants.values():
-		if grant.id in game.state.earned_supply.loot_claimed or equipped.has(grant.carrier): continue
-		for actor in game.enemies:
-			if not is_instance_valid(actor) or actor.hp<=0 or actor.id!=grant.carrier or not actor._current_map(): continue
-			var label: String = "CARRIED RESONATOR" if actor.kind=="caster" else "RITUAL CACHE" if actor.kind=="summoner" else "CARRIED EQUIPMENT"
-			equipped[actor.id]=true
-			_markers["carrier:"+actor.id]=_marker(actor,Vector3(.4,1.0,.15),label)
 	for drop in game.state.earned_supply.get("loot_drops",[]):
 		var grant: Dictionary = grants[drop.grant_id]
-		var name: String = "ARMOR" if grant.kind=="armor" else game.Player.WEAPONS[int(grant.weapon)].name
-		_markers[drop.grant_id]=_marker(game.level,_point(drop.position),name+(" UNLOCK" if grant.kind=="unlock" else " x"+str(drop.remaining)))
+		var label: String = ""
+		match grant.kind:
+			"armor": label = "ARMOR x"+str(drop.remaining)
+			"ammo": label = AmmoPools.label_for(int(grant.weapon))+" x"+str(drop.remaining)
+			"unlock": label = game.Player.WEAPONS[int(grant.weapon)].name
+		if not label.is_empty(): _markers[drop.grant_id]=_marker(game.level,_point(drop.position),label)
 
 	for id in _markers:
 		if not game.level.healing_stations.has(id): _equipment[id]=_markers[id]

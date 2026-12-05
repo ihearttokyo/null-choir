@@ -3,6 +3,22 @@ extends RefCounted
 ## Late-role walking speeds remain Enemy.LATE's single active authority.
 const REGULAR_SPEEDS = {"crawler":7.6,"worker":4.4,"caster":3.8}
 const STRAFE_SPEEDS = {"worker":2.8,"caster":2.4}
+# Sight and preferred combat distances are role-owned rather than one shared
+# radius. The angle is a horizontal half-cone in radians; large bodies notice
+# more peripheral motion, while the crawler is more committed to its approach.
+const VISION = {
+	"crawler":{"range":30.0,"half_angle":1.12},
+	"worker":{"range":28.0,"half_angle":1.55},
+	"caster":{"range":34.0,"half_angle":1.22},
+	"brute":{"range":27.0,"half_angle":1.05},
+	"guardian":{"range":31.0,"half_angle":1.48},
+	"summoner":{"range":36.0,"half_angle":1.85},
+	"nursery_warden":{"range":36.0,"half_angle":1.38},
+	"choir_avatar":{"range":40.0,"half_angle":1.7}}
+const STANDOFF = {
+	"worker":{"back":8.0,"strafe":18.0},
+	"caster":{"back":11.0,"strafe":24.0}}
+const SEARCH_SECONDS = {"crawler":2.2,"worker":3.5,"caster":4.2,"brute":2.4,"guardian":4.0,"summoner":5.0,"nursery_warden":4.5,"choir_avatar":5.0}
 const CHARGES = {
 	"crawler":{"speed":18.0,"seconds":0.32,"contact":1.9,"commit_cap":7.0},
 	"brute":{"speed":18.0,"seconds":0.75,"contact":2.4,"commit_cap":30.0},
@@ -16,6 +32,19 @@ static func charge_seconds(role: String) -> float:
 
 static func charge_distance(role: String) -> float:
 	return charge_speed(role)*charge_seconds(role)
+
+static func vision_range(role: String) -> float:
+	return float(VISION.get(role,{"range":30.0}).get("range",30.0))
+
+static func vision_dot(role: String) -> float:
+	var half_angle: float = float(VISION.get(role,{"half_angle":1.35}).get("half_angle",1.35))
+	return cos(half_angle)
+
+static func standoff(role: String) -> Dictionary:
+	return STANDOFF.get(role,{})
+
+static func search_seconds(role: String) -> float:
+	return float(SEARCH_SECONDS.get(role,3.0))
 
 static func commit_range(role: String, variant: int = 0) -> float:
 	# Warden's alternate volley still retains its original30m range.

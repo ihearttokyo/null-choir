@@ -39,6 +39,10 @@ var active: bool = true
 var encounter_id: String = ""
 var alerted: bool = false
 var target: Node3D
+var _last_known_position: Vector3 = Vector3.ZERO
+var _has_last_known: bool = false
+var _search_time: float = 0.0
+var _searching: bool = false
 var attack_time: float = 0
 var telegraph_time: float = 0
 var stagger_time: float = 0
@@ -60,7 +64,7 @@ var sprite: Sprite3D
 var speed: float = 4.0
 var max_hp: int
 var champion: Dictionary = {}
-var champion_identity: Label3D
+var champion_identity: Node3D
 var phase: int = 0
 var _profile: Dictionary = {}
 var _attack_variant: int = 0
@@ -77,8 +81,14 @@ var _worker_regions: Dictionary = {}
 var _worker_atlas_valid := true
 var _warden_node_binding: Dictionary = {}
 
-static func health_cap(role: String, difficulty: int, multiplier: float = 1.0) -> int:
-	return int(LATE.get(role,{}).get("hp",50 if role == "crawler" else 90)*[0.85,1.0,1.3][difficulty]*multiplier)
+static func health_cap(role: String, difficulty: int, multiplier: float = 1.0, champion_role: String = "") -> int:
+	var durability: float = multiplier
+	# Boss bodies own their authored multiplier first. Smaller named seal carriers
+	# and exit wardens retain a distinct fresh-health cap without mutating saved HP.
+	if role in ["nursery_warden","choir_avatar"]: durability = maxf(durability,1.0)*2.2
+	elif champion_role == "seal_guardian": durability *= 2.0
+	elif champion_role == "door_warden": durability *= 2.4
+	return int(LATE.get(role,{}).get("hp",50 if role == "crawler" else 90)*[0.85,1.0,1.3][difficulty]*durability)
 
 static func capsule_radius(role: String) -> float:
 	return LATE.get(role,{}).get("radius",0.42 if role == "crawler" else 0.34)
@@ -101,6 +111,12 @@ func restore_snapshot(record: Dictionary) -> void:
 	position = Vector3(record.position[0],record.position[1],record.position[2])
 	rotation.y = canonical_yaw(record.yaw)
 	alerted = record.alerted
+	# Awareness target data is deliberately transient and does not widen the
+	# existing save envelope. A saved alert without a last-known point keeps the
+	# legacy direct pursuit behavior until a fresh sighting replaces it.
+	_has_last_known = false
+	_searching = false
+	_search_time = 0.0
 	phase = 1 if kind in ["nursery_warden","choir_avatar"] and hp < max_hp/2.0 else 0
 
 func configure(owner_game: Node, spec: Dictionary) -> void:
@@ -114,7 +130,7 @@ func configure(owner_game: Node, spec: Dictionary) -> void:
 	_strafe_sign = 1 if id.hash()%2 == 0 else -1
 	_profile = LATE.get(kind,{})
 	champion = SealGuardians.profile(spec)
-	hp = health_cap(kind,game.state.difficulty,champion.get("health_multiplier",1.0))
+	hp = health_cap(kind,game.state.difficulty,champion.get("health_multiplier",1.0),SealGuardians.health_role(spec))
 	max_hp = hp
 	speed = _profile.get("speed",Motion.REGULAR_SPEEDS.get(kind,0.0))
 	if kind == "summoner":
@@ -207,6 +223,30 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0
 		return
 	if not _valid_target(target): target = game.player
+	var player_target: bool = target == game.player
+	var target_visible: bool = false
+	var pursuit_point: Vector3 = target.global_position
+	if player_target:
+		target_visible = _can_see_player()
+		if target_visible:
+			alerted = true
+			_remember_player(game.player.global_position)
+		elif _has_last_known:
+			pursuit_point = _last_known_position
+			var known_distance := Vector2(global_position.x-pursuit_point.x,global_position.z-pursuit_point.z).length()
+			if known_distance <= 1.25:
+				_searching = true
+				_search_time += delta
+				if _search_time >= Motion.search_seconds(kind):
+					alerted = false
+					_has_last_known = false
+					_searching = false
+					_search_time = 0.0
+			else:
+				_searching = false
+				_search_time = 0.0
+	else:
+		target_visible = _line_of_sight(target)
 	if (telegraph_time > 0 or _rush_time > 0) and not _valid_target(_committed_target):
 		telegraph_time = 0
 		_rush_time = 0
@@ -214,10 +254,7 @@ func _physics_process(delta: float) -> void:
 		_committed_variant = -1
 		_released = false
 	var aim = target.global_position+Vector3(0,1.0,0)
-	var query = PhysicsRayQueryParameters3D.create(global_position+Vector3(0,1,0),aim,1)
-	var sight = get_world_3d().direct_space_state.intersect_ray(query)
 	var range_to_target = global_position.distance_to(target.global_position)
-	if range_to_target < 34 and sight.is_empty(): alerted = true
 	if kind in ["caster","choir_avatar"]:
 		var floor_query = PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*0.5,global_position-Vector3.UP*6,1)
 		var floor_hit = get_world_3d().direct_space_state.intersect_ray(floor_query)
@@ -225,7 +262,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= delta*24
 	var arrived_waypoint := false
-	var heading = target.global_position-global_position
+	var heading = pursuit_point-global_position
 	heading.y = 0
 	velocity.x = 0
 	velocity.z = 0
@@ -243,22 +280,28 @@ func _physics_process(delta: float) -> void:
 			velocity.z = _rush_direction.z*rush_speed
 		else: _finish_charge()
 	elif alerted and stagger_time <= 0:
-		if speed > 0:
+		if _searching:
+			heading = Vector3.ZERO
+			_routing = false
+		elif speed > 0:
 			path_time -= delta
 			if path_time <= 0:
-				waypoint = _next_step(target.global_position)
+				waypoint = _next_step(pursuit_point)
 				path_time = 1.0
 			if _routing: heading = waypoint-global_position
 			heading.y = 0
 		var move = heading.normalized()
 		var desired = speed
-		if (kind == "crawler" or not _profile.is_empty()) and recovery_time > 0:
+		if _searching:
+			desired = 0.0
+		elif (kind == "crawler" or not _profile.is_empty()) and recovery_time > 0:
 			desired = 0
-		elif kind in ["worker","caster"] and sight.is_empty() and not _routing:
+		elif not Motion.standoff(kind).is_empty() and target_visible and not _routing:
+			var stance: Dictionary = Motion.standoff(kind)
 			var side = move.cross(Vector3.UP)*_strafe_sign
-			if range_to_target < (8.0 if kind == "worker" else 10.0):
+			if range_to_target < float(stance.back):
 				move = (-move+side*0.5).normalized()
-			elif range_to_target < (18.0 if kind == "worker" else 24.0):
+			elif range_to_target < float(stance.strafe):
 				move = side
 				desired = Motion.STRAFE_SPEEDS[kind]
 		if _routing and delta > 0:
@@ -266,10 +309,12 @@ func _physics_process(delta: float) -> void:
 			arrived_waypoint = desired > 0 and heading.length() > .001 and heading.length() <= desired*delta+.00001
 		velocity.x = move.x*desired
 		velocity.z = move.z*desired
-		if kind in WINDUPS and attack_time <= 0 and recovery_time <= 0 and sight.is_empty() and range_to_target <= Motion.commit_range(kind,_attack_variant) and (kind != "summoner" or _summon_budget() > 0):
+		if kind in WINDUPS and attack_time <= 0 and recovery_time <= 0 and target_visible and range_to_target <= Motion.commit_range(kind,_attack_variant) and (kind != "summoner" or _summon_budget() > 0):
 			_begin_attack(aim)
 	if not _current_map() or not game.playing: return
-	if heading.length() > 0.2:
+	if _searching:
+		rotation.y = wrapf(rotation.y+delta*(0.55 if kind in ["crawler","brute"] else 0.8),-PI,PI)
+	elif alerted and heading.length() > 0.2:
 		var facing: float = atan2(-heading.x,-heading.z)
 		rotation.y = rotate_toward(rotation.y,facing,delta*1.8) if kind == "guardian" else facing
 	move_and_slide()
@@ -278,7 +323,7 @@ func _physics_process(delta: float) -> void:
 	if _rush_time > 0 and not _rush_hit: _try_melee()
 	if not is_instance_valid(self): return
 	if hp > 0 and _rush_time > 0 and _current_map() and game.playing and (is_on_wall() or _rush_hit): _finish_charge()
-	if kind in ["worker","caster"] and sight.is_empty() and is_on_wall(): _strafe_sign = -_strafe_sign
+	if kind in ["worker","caster"] and target_visible and is_on_wall(): _strafe_sign = -_strafe_sign
 
 func combat_visual_state() -> Dictionary:
 	if not _current_map(): return {}
@@ -304,8 +349,19 @@ func combat_visual_state() -> Dictionary:
 		stage = "recovery"
 		progress = 1.0-maxf(recovery_time,pose_time)/_recovery_duration if _recovery_duration > 0 else 0.0
 	elif alerted and Vector2(velocity.x,velocity.z).length_squared() > .001: stage = "move"
+	var pattern: Dictionary = _attack_fan(_committed_variant)
 	return {"phase":stage,"progress":clampf(progress,0,1),"variant":_committed_variant if stage in ["windup","release","recovery"] else -1,
-		"facing":sprite.frame%8,"hurt":hurt_time > 0,"boss_phase":phase}
+		"facing":sprite.frame%8,"hurt":hurt_time > 0,"boss_phase":phase,
+		"fan_count":pattern.get("count",0) if stage == "windup" else 0,"fan_spread":pattern.get("spread",0.0) if stage == "windup" else 0.0,
+		"fan_radial":pattern.get("radial",false) if stage == "windup" else false}
+
+func _attack_fan(variant: int) -> Dictionary:
+	if kind == "caster": return {"count":3,"spread":0.10}
+	if kind == "guardian": return {"count":3,"spread":0.12}
+	if kind == "nursery_warden" and variant == 1: return {"count":5 if phase > 0 else 3,"spread":0.16}
+	if kind == "choir_avatar" and variant == 0: return {"count":5 if phase > 0 else 3,"spread":0.22}
+	if kind == "choir_avatar" and variant == 1: return {"count":12 if phase > 0 else 8,"radial":true}
+	return {}
 
 func _current_map() -> bool:
 	return is_instance_valid(game) and not game.is_queued_for_deletion() and is_instance_valid(game.level) and game.level == get_parent() and not game.level.is_queued_for_deletion() and not is_queued_for_deletion()
@@ -315,6 +371,49 @@ func _valid_target(candidate) -> bool:
 	if candidate == game.player: return game.state.health > 0
 	var health = candidate.get("hp")
 	return health != null and health > 0
+
+func hear_player_shot(origin: Vector3, radius: float) -> bool:
+	# Called by Main only for player fire. Dormant, defeated, remote, non-finite,
+	# dead-session or retired-map actors cannot gain awareness from a callback.
+	if not _current_map() or not game.playing or not active or hp <= 0: return false
+	if not is_instance_valid(game.player) or game.player.is_queued_for_deletion() or game.state.health <= 0: return false
+	if not origin.is_finite() or not is_finite(radius) or radius <= 0.0: return false
+	var distance: float = global_position.distance_to(origin)
+	if not is_finite(distance) or distance > radius: return false
+	alerted = true
+	target = game.player
+	_last_known_position = origin
+	_has_last_known = true
+	_searching = false
+	_search_time = 0.0
+	return true
+
+func _line_of_sight(candidate: Node3D) -> bool:
+	if not is_instance_valid(candidate) or candidate.is_queued_for_deletion(): return false
+	var start: Vector3 = global_position+Vector3.UP*1.0
+	var finish: Vector3 = candidate.global_position+Vector3.UP*1.0
+	var query := PhysicsRayQueryParameters3D.create(start,finish,1)
+	query.hit_from_inside = true
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func _can_see_player() -> bool:
+	if not is_instance_valid(game.player) or game.player.is_queued_for_deletion() or game.state.health <= 0: return false
+	var offset: Vector3 = game.player.global_position-global_position
+	var horizontal := Vector3(offset.x,0.0,offset.z)
+	var distance: float = offset.length()
+	if not is_finite(distance) or distance > Motion.vision_range(kind): return false
+	if horizontal.length_squared() > 0.0001:
+		var forward := -global_basis.z
+		forward.y = 0.0
+		if forward.length_squared() > 0.0001 and forward.normalized().dot(horizontal.normalized()) < Motion.vision_dot(kind): return false
+	return _line_of_sight(game.player)
+
+func _remember_player(position_seen: Vector3) -> void:
+	if not position_seen.is_finite(): return
+	_last_known_position = position_seen
+	_has_last_known = true
+	_searching = false
+	_search_time = 0.0
 
 func _event(event: String) -> void:
 	if game.has_method("enemy_event"): game.enemy_event(self,event)
@@ -362,9 +461,7 @@ func _release_attack() -> void:
 		var hit = get_world_3d().direct_space_state.intersect_ray(shot)
 		if not hit.is_empty(): _attack(hit.collider,10,{"attack_kind":"hitscan","origin":origin,"incoming_direction":(shot.to-shot.from).normalized(),"hit_position":hit.position})
 	elif kind == "caster":
-		var projectile = Projectile.new()
-		game.level.add_child(projectile)
-		projectile.configure(game,self,origin,_committed_aim)
+		_fire_pattern(3,false,0.10)
 
 func _release_late_attack() -> void:
 	if hp <= 0 or not active: return
@@ -380,13 +477,13 @@ func _release_late_attack() -> void:
 		velocity.x = _rush_direction.x*Motion.charge_speed(kind)
 		velocity.z = _rush_direction.z*Motion.charge_speed(kind)
 	elif kind == "guardian":
-		_fire_pattern(1)
+		_fire_pattern(3,false,0.12)
 	elif kind == "summoner":
 		_summon()
 	elif kind == "nursery_warden":
-		_fire_pattern(5 if phase > 0 else 3)
+		_fire_pattern(5 if phase > 0 else 3,false,0.16)
 	elif kind == "choir_avatar":
-		_fire_pattern((12 if phase > 0 else 8) if _attack_variant == 1 else (5 if phase > 0 else 3),_attack_variant == 1)
+		_fire_pattern((12 if phase > 0 else 8) if _attack_variant == 1 else (5 if phase > 0 else 3),_attack_variant == 1,0.22)
 	if kind in ["nursery_warden","choir_avatar"]: _attack_variant = 1-_attack_variant
 
 func _finish_charge() -> void:
@@ -397,12 +494,12 @@ func _finish_charge() -> void:
 	pose_time = maxf(pose_time,recovery_time)
 	_recovery_duration = maxf(recovery_time,pose_time)
 
-func _fire_pattern(count: int, radial: bool = false) -> void:
-	var origin = global_position+Vector3.UP*(1.65 if kind == "guardian" else 2.8)
+func _fire_pattern(count: int, radial: bool = false, spread: float = 0.13) -> void:
+	var origin = global_position+Vector3.UP*(1.65 if kind == "guardian" else 1.4 if kind == "caster" else 2.8)
 	var aim = (_committed_aim-origin).normalized()
 	for index in range(count):
 		if not _current_map() or not game.playing: return
-		var angle: float = index*TAU/count if radial else (index-(count-1)/2.0)*0.13
+		var angle: float = index*TAU/count if radial else (index-(count-1)/2.0)*spread
 		var projectile = Projectile.new()
 		game.level.add_child(projectile)
 		projectile.configure(game,self,origin,origin+aim.rotated(Vector3.UP,angle)*30)
@@ -510,7 +607,9 @@ func take_damage(amount: int, source: Node3D, context: Dictionary = {}) -> void:
 		active = true
 		if not encounter_id.is_empty() and game.has_method("activate_encounter"): game.activate_encounter(encounter_id)
 	if not _current_map(): return
-	if source != self and _valid_target(source) and source.get_parent() == game.level: target = source
+	if source != self and _valid_target(source) and source.get_parent() == game.level:
+		target = source
+		if source == game.player: _remember_player(source.global_position)
 	if hp == 0:
 		var defeat_committed: bool = false
 		if game.has_method("earned_defeated"):

@@ -81,8 +81,10 @@ func run() -> void:
 		for index in clues: game.state.discover(index)
 		assert(game._save()==OK)
 		saved_sha = FileAccess.get_sha256(game.progress_path)
-		before = game.state.to_dict().duplicate(true)
 		await game.continue_campaign()
+		# Continue normalizes the saved engine values before the read-only check.
+		assert(FileAccess.get_sha256(game.progress_path)==saved_sha)
+		before = game.state.to_dict().duplicate(true)
 		var expected_title = "YOUR VOICE ISSUED THE FIRST ORDER\nTHE RESTRAINT WAS BUILT AROUND YOU" if clues.size()==8 else "THE RESTRAINT IS OPEN\nTHE VOICE NOW USES YOUR NAME"
 		assert(game.menu.get_child(0).text==expected_title)
 		assert(game.menu.get_child(4).text=="Descent map")

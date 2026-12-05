@@ -27,7 +27,8 @@ class SaveContract(unittest.TestCase):
  def test_migration_preserves_inputs_and_terrain_binding(self):
   self.assertIn('data = data.duplicate(true)',self.c)
   self.assertIn('for drop in snapshot.get("seal_drops",[]):\n\t\t\t\tdrop.position = _shift_floor',self.c)
-  self.assertIn('Enemy.health_cap(spec.kind,mode,float(spec.get("seal_guardian",spec.get("door_warden",{})).get("health_multiplier",1.0)))',self.c)
+  self.assertIn('var health_profile: Dictionary = SealGuardians.profile(spec)',self.c)
+  self.assertIn('Enemy.health_cap(spec.kind,mode,float(health_profile.get("health_multiplier",1.0)),SealGuardians.health_role(spec))',self.c)
  def test_pair_route_and_door_join_guards_exist(self):
   for guard in ['profile.size() != 7','profile.size() != 4','profile.seal not in ["blood","ivory"]','key.id != profile.key_id or key.key != profile.seal','key.get("requires_defeated",[]) != [key.seal_bearer]','not key.get("requires",[]).is_empty()','door_guardians.has(defeated)','bearers.size() != 2 or declared_keys != 2','matching != 1']:
    self.assertIn(guard,self.s)

@@ -188,6 +188,8 @@ Seven aesthetic directions: Christian, Buddhist, Shinto, Islamic, Hindu, Jewish 
 
 **Status: substantial v0.096 systems delivered; encounter-level qualification and broader consequences partial.**
 
+[Pressure and Purpose](PRESSURE-AND-PURPOSE-EXPERIMENT.md) is the source preview for related P04/P07/P08 changes: shared ammunition, distinct enemy attacks and weapon reports, optional traps, a corner map and direct record access. It does not count as a released build or close these priorities.
+
 - [x] Six weapon/effect families, finite carrier-earned equipment, partial-capacity pending drops, walk-over loot/seals and32 finite Space-operated healing points are delivered.
 - [x] Worker pressure-clutch and Nursery Warden front pressure-node mechanics are delivered within their authored scopes. They are not universal headshots or general anatomical hitboxes.
 - [ ] Reconcile meaningful projectile/hitscan speed, range, spread, bounded per-shot variation, cadence, penetration/splash/stagger and tactical capability differences through real near/mid/far encounters.

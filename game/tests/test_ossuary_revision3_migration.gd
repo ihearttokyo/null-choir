@@ -36,7 +36,8 @@ func _initialize() -> void:
 			if not check(after.floor_revision==3 and after.position[0]==30 and after.position[2]==74,"Three envelopes preserve horizontal coordinates"):return
 			if not check(absf(after.position[1]-current.capsule_floor_support(center,0.32)+0.024)<0.00001,"Actual player sphere support signed clearance preserved"):return
 			if not check(absf(after.actors[0].position[1]-current.capsule_floor_support(center,radius)-0.03)<0.00001,"Actual guardian sphere support signed clearance preserved"):return
-			for field in ["health","armor","ammo","owned_weapons","weapon","keys","removed","checkpoint_id"]:
+			if not check(after.ammo==[0,41,3,0,5,6],"Legacy pistol and repeater stock merges without changing other reserves"):return
+			for field in ["health","armor","owned_weapons","weapon","keys","removed","checkpoint_id"]:
 				if not check(before[field]==after[field],"No resource/progress/checkpoint grants: "+field):return
 			for field in ["id","hp","yaw","alerted"]:
 				if not check(before.actors[0][field]==after.actors[0][field],"Actor identity/combat state retained: "+field):return

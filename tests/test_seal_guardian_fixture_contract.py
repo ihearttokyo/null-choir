@@ -56,8 +56,8 @@ class SealFixtureContract(unittest.TestCase):
         self.assertIn('actual snapshot reload chapters=', self.text)
 
     def test_old_death_drop_capture_collection_and_tamper_controls_remain(self):
-        for context in ['one actual bearer', 'seal bearer stronger than base role',
-                        'visible depth-tested named identity', 'live guardian blocks direct collection',
+        for context in ['one actual bearer', 'seal bearer has a multiple of its old authored durability',
+                        'visible depth-tested seal rings', 'live guardian blocks direct collection',
                         'live guardian has no free floor marker', 'live free floor marker rejected',
                         'real death records defeat', 'corpse releases pending seal',
                         'drop comes from corpse, not original key cell', 'real marker is at drop origin',

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
+
 # Real input/physics and Main callbacks; synthetic floor/inventory, no startup or saves.
 class QuietHud extends Node2D:
 	var survey := Control.new()
@@ -138,18 +140,20 @@ func check_fire_intent() -> bool:
 	if not await check_repeat_and_recovery(): return false
 	if not await check_interact_and_hitch(): return false
 	if not await fresh_player(3): return false
-	game.state.ammo[3] = 0
+	game.state.ammo[1] = 0
 	game.state.owned_weapons = [0,1,3] # Pin pistol as the supplied owned fallback.
 	mouse(true)
 	mouse(false)
 	if not await step(1): return false
-	if not expect(game.shots.is_empty() and game.dry_events.size() == 1 and game.dry_events[0].physics and game.state.weapon == 1 and game.state.ammo[1] == 90,"Dry attempt selects supplied fallback without discharging it"): return false
+	if not expect(game.shots.is_empty() and game.dry_events.size() == 1 and game.dry_events[0].physics and game.state.weapon == 0 and game.state.ammo[1] == 0,"Empty shared reserve selects the free tool without discharging in the refused tick"): return false
 	if not await step(18): return false
 	if not expect(game.shots.is_empty(),"Released dry attempt never queues a fallback shot"): return false
+	game.state.weapon = 1
+	game.state.ammo[1] = 1
 	mouse(true)
 	mouse(false)
 	if not await step(1): return false
-	if not expect(game.shots.size() == 1 and game.shots[0].weapon == 1 and game.state.ammo[1] == 89,"New fallback tap spends exactly one supplied round"): return false
+	if not expect(game.shots.size() == 1 and game.shots[0].weapon == 1 and game.state.ammo[1] == 0,"New pistol tap spends exactly one shared-pool round"): return false
 	for weapon in range(6):
 		if not await fresh_player(weapon): return false
 		if weapon == 3:
@@ -162,7 +166,7 @@ func check_fire_intent() -> bool:
 		var ammo_before: Array = game.state.ammo.duplicate()
 		if not await step(1): return false
 		if not expect(game.shots.size() == 1 and game.shots[0].weapon == weapon and game.shots[0].physics and game.shots[0].post_frame == 1,"Every accepted weapon starts in its actual first-post-shot firing pose"): return false
-		ammo_before[weapon] -= 1 if weapon > 0 else 0
+		if weapon > 0: ammo_before[AmmoPools.pool_for(weapon)] -= 1
 		if not expect(game.state.ammo == ammo_before,"Accepted-shot ammo agrees for all six weapons, including the free tool"): return false
 		if not expect(game.player.has_method("shot_age"),"Presentation contract: selected-weapon shot_age() reads the authoritative accepted-shot clock"): return false
 		if not expect(is_zero_approx(game.shots[0].post_age),"First post-shot age is zero, not interval minus residual readiness"): return false
@@ -205,12 +209,13 @@ func check_pause_and_menu() -> bool:
 
 func check_repeat_and_recovery() -> bool:
 	if not await fresh_player(3): return false
+	game.state.ammo[1] = 240
 	mouse(true)
 	if not await step(600): return false
 	var count: int = game.shots.size()
 	var configured_count: float = 10.0/game.Player.WEAPONS[3].interval
-	print("MEASURE NC02 ordinary 60Hz repeat seconds=10 shots=",count," configured=",configured_count," ammo=",game.state.ammo[3])
-	if not expect(absf(count-configured_count) <= 1.0 and game.state.ammo[3] == 240-count,"Ten-second repeat matches configured average within one shot and exact finite ammo"): return false
+	print("MEASURE NC02 ordinary 60Hz repeat seconds=10 shots=",count," configured=",configured_count," shared_rivets=",game.state.ammo[1])
+	if not expect(absf(count-configured_count) <= 1.0 and game.state.ammo[1] == 240-count,"Ten-second repeater hold matches its cadence and exact shared finite ammo"): return false
 	for index in range(count):
 		var shot: Dictionary = game.shots[index]
 		if not expect(shot.physics and shot.post_frame == 1,"Every sustained shot is physics-owned with a first-post-shot firing pose"): return false
@@ -273,7 +278,7 @@ func fresh_player(weapon: int) -> bool:
 	for action in ["weapon_2","weapon_4"]: Input.action_release(action)
 	if is_instance_valid(game.player): game.player.free()
 	game.state.owned_weapons = [0,1,2,3,4,5]
-	game.state.ammo = [0,90,32,240,24,120]
+	game.state.ammo = [0,90,32,0,24,120]
 	game.state.weapon = weapon
 	game.player = game.Player.new()
 	game.level.add_child(game.player)

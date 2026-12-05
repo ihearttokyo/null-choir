@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Projectile = preload("res://scripts/projectile.gd")
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
 const STEP = 1.0/60.0
 
 # Observe production callbacks; collision, damage, audio and scene ownership stay real.
@@ -12,6 +13,9 @@ class ObservedGame extends "res://scripts/main.gd":
 	func impact(point: Vector3) -> void:
 		impacts.append(point)
 		super.impact(point)
+	func weapon_impact(point: Vector3, weapon: int, sequence: int, surface: String) -> void:
+		impacts.append(point)
+		super.weapon_impact(point,weapon,sequence,surface)
 	func shot(index: int) -> void:
 		shots.append(index)
 		super.shot(index)
@@ -55,7 +59,7 @@ func run() -> void:
 		if not await check_self_radius(difficulty):
 			await finish(1)
 			return
-	for check in [check_flight_lifetime,check_resources,check_repeater,check_disruptor,check_transition]:
+	for check in [check_flight_lifetime,check_resources,check_scattergun,check_repeater,check_disruptor,check_transition]:
 		if not await check.call():
 			await finish(1)
 			return
@@ -86,7 +90,7 @@ func arena(difficulty: int = 1, assisted: bool = false) -> bool:
 	game.player.set_physics_process(false)
 	game.player.set_process_unhandled_input(false)
 	game.state.owned_weapons = [0,1,2,3,4,5]
-	game.state.ammo = [0,90,32,240,24,120]
+	game.state.ammo = [0,240,32,0,24,120]
 	game.state.health = 200
 	game.state.armor = 0
 	game.state.weapon = 4
@@ -262,12 +266,13 @@ func check_resources() -> bool:
 	if not await arena(): return false
 	var profiles = game.player.WEAPONS
 	for index in range(6):
-		if not expect(profiles[index].max_ammo == [0,180,32,240,24,120][index] and profiles[index].low_ammo == [0,20,4,30,3,12][index],"All six authoritative capacities and low thresholds remain intact"): return false
+		if not expect(profiles[index].max_ammo == [0,240,32,240,24,120][index] and profiles[index].low_ammo == [0,20,4,30,3,12][index],"All six authoritative capacities and low thresholds remain intact"): return false
 	if not expect(profiles[2].damage == 15 and profiles[2].pellets == 7 and profiles[2].interval == 0.7,"Old close scatter signature remains intact"): return false
 	for index in [3,4,5]:
 		game.state.weapon = index
-		game.state.ammo[index] = 9999
-		if not expect(game.player.fire() and game.state.ammo[index] == 9998 and is_equal_approx(game.player.cooldown,profiles[index].interval),"Each late discharge spends one unit from a valid legacy reserve and starts local recovery"): return false
+		var pool: int = AmmoPools.pool_for(index)
+		game.state.ammo[pool] = 9999
+		if not expect(game.player.fire() and game.state.ammo[pool] == 9998 and is_equal_approx(game.player.cooldown,profiles[index].interval),"Each late discharge spends one unit from its shared reserve and starts local recovery"): return false
 		var before: Array = game.state.ammo.duplicate()
 		if not expect(not game.player.fire() and game.state.ammo == before,"Late local cooldown blocks duplicates without extra spending"): return false
 	game.state.weapon = 4
@@ -285,7 +290,7 @@ func check_resources() -> bool:
 	if not expect(is_equal_approx(game.player.cooldown,remaining-0.1),"Playing time advances unselected and selected late recovery"): return false
 	# Missing future ownership may coexist with valid legacy ammunition.
 	game.state.owned_weapons = [0,1,4]
-	game.state.ammo = [0,5,0,20,0,10]
+	game.state.ammo = [0,25,0,0,0,10]
 	game.state.weapon = 4
 	var before: Array = game.state.ammo.duplicate()
 	var shots: int = game.shots.size()
@@ -311,19 +316,19 @@ func check_repeater() -> bool:
 		Input.action_press("fire")
 		for shot in range(32):
 			var count: int = game.impacts.size()
-			game.player._physics_process(0 if shot == 0 else game.player.WEAPONS[3].interval+0.001)
+			game.player._physics_process(STEP if shot == 0 else game.player.WEAPONS[3].interval+0.001)
 			if not expect(game.impacts.size() == count+1,"Each held-fire tick produces one real repeater wall impact"): return false
 			var offset: Vector3 = game.impacts.back()-game.player.camera.global_position
 			angles.append(acos(clampf(offset.normalized().dot(-game.player.camera.global_basis.z),-1,1)))
 		Input.action_release("fire")
-		if not expect(game.state.ammo[3] == 208 and game.shots.size() == 32,"Sustained repeater burst consumes exactly one unit per native discharge"): return false
+		if not expect(game.state.ammo[1] == 208 and game.shots.size() == 32,"Sustained repeater burst consumes exactly one shared-rivet unit per native discharge"): return false
 		var sustained: Array = angles.slice(16)
 		print("MEASURE repeater assist=",assisted," first_deg=",rad_to_deg(angles[0])," sustained_max_deg=",rad_to_deg(sustained.max()))
 		if not expect(angles[0] <= 0.01 and angles[1] <= 0.01 and sustained.max() > 0.015 and angles.max() <= deg_to_rad(6),"Repeater starts precise, develops meaningful sustained spread, and stays inside six degrees"): return false
 		game.pause_game()
 		var timers: Array = game.player.weapon_cooldowns.duplicate()
 		game.player._physics_process(2.0)
-		if not expect(timers == game.player.weapon_cooldowns and game.state.ammo[3] == 208,"Paused burst recovery never ticks or fires"): return false
+		if not expect(timers == game.player.weapon_cooldowns and game.state.ammo[1] == 208,"Paused burst recovery never ticks or fires"): return false
 		game.resume_game()
 		game.state.weapon = 1
 		game.player._physics_process(2.0)
@@ -332,6 +337,25 @@ func check_repeater() -> bool:
 		if not expect(game.player.fire() and game.impacts.size() == 1,"Released repeater is ready after unselected recovery"): return false
 		var recovered: Vector3 = game.impacts[0]-game.player.camera.global_position
 		if not expect(recovered.normalized().dot(-game.player.camera.global_basis.z) >= cos(0.01),"Released burst regains its initial precision within two playing seconds"): return false
+	return true
+
+func check_scattergun() -> bool:
+	for starting_shells in [3,2]:
+		if not await arena(): return false
+		box(Vector3(80,40,0.1),Vector3(0,10,-30))
+		await settle()
+		game.state.weapon = 2
+		game.state.ammo[2] = starting_shells
+		Input.action_press("fire")
+		game.player._physics_process(STEP)
+		if not expect(game.shots.size() == 1 and game.state.ammo[2] == starting_shells-1 and game.impacts.size() == 7,"First Scattergun shot per press spends one shell and fires seven real pellets"): return false
+		game.player._physics_process(0.32)
+		if not expect(game.shots.size() == 1 and game.state.ammo[2] == starting_shells-1,"Sustained mode never creates an extra early discharge"): return false
+		game.player._physics_process(0.39)
+		Input.action_release("fire")
+		var expected_cost: int = 2 if starting_shells >= 3 else 1
+		var expected_pellets: int = 14 if expected_cost == 2 else 7
+		if not expect(game.shots.size() == 2 and game.state.ammo[2] == starting_shells-1-expected_cost and game.impacts.size() == 7+expected_pellets,"Sustained Scattergun spends two shells for14 pellets when stocked, otherwise one for7"): return false
 	return true
 
 func pulse_line() -> Array:
@@ -366,9 +390,12 @@ func check_disruptor() -> bool:
 		if not expect(game.player.fire() and distant.hp == 1000,"Native pulse cannot damage a lone forty-metre capsule even when no actor cap is exhausted"): return false
 	if not await arena(): return false
 	var actor = worker(Vector3(0,0.03,-12))
+	actor.rotation.y = PI # The new sight cone must actually face the player.
+	# Exercise ordinary refractory after the separate one-use anatomical vent.
+	actor._worker_clutch_spent = true
 	actor.target = game.player
 	await settle()
-	actor._physics_process(0)
+	actor._physics_process(STEP)
 	if not expect(actor.telegraph_time > 0,"SETUP: real worker must enter its eligible windup"): return false
 	aim_opaque(actor,game.player.camera)
 	game.state.weapon = 5

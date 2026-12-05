@@ -15,7 +15,27 @@ spec.loader.exec_module(regions)
 
 # Exact, declared current additions only; the original ordinary-body SHA below
 # remains the authority. This does not qualify current96 artwork or consumers.
-FINITE_DEATH_HOOK = '\n\t\tif game.has_method("earned_defeated") and not game.earned_defeated(self): return'
+FINITE_DEATH_HOOK = (
+    '\n\t\tvar defeat_committed: bool = false'
+    '\n\t\tif game.has_method("earned_defeated"):'
+    '\n\t\t\tif not game.earned_defeated(self): return'
+    '\n\t\t\tdefeat_committed = true'
+)
+FOLLOW_THROUGH = '\n\t\tif defeat_committed: _try_combat_relay(source)'
+OLD_TARGET_ASSIGNMENT = '\n\tif source != self and _valid_target(source) and source.get_parent() == game.level: target = source'
+TARGET_MEMORY = (
+    OLD_TARGET_ASSIGNMENT.removesuffix(" target = source")
+    + '\n\t\ttarget = source'
+    + '\n\t\tif source == game.player: _remember_player(source.global_position)'
+)
+TRANSIENT_RESTORE = (
+    '\n\t# Awareness target data is deliberately transient and does not widen the'
+    '\n\t# existing save envelope. A saved alert without a last-known point keeps the'
+    '\n\t# legacy direct pursuit behavior until a fresh sighting replaces it.'
+    '\n\t_has_last_known = false'
+    '\n\t_searching = false'
+    '\n\t_search_time = 0.0'
+)
 NURSERY_WINDOW = (
     '\n\t# A masked front-node precision bonus; ordinary damage and interruption stay identical.'
     '\n\tif kind == "nursery_warden" and Engine.is_in_physics_frame() and WardenPressureWindow.eligible(_warden_node_binding,sprite,context.get("sprite_contact",{}),get_instance_id(),source,game.player,game,game.level,kind,telegraph_time,_committed_variant,context,Engine.get_physics_frames()):'
@@ -42,7 +62,12 @@ def ordinary_transaction_with_exact_death_hook(text):
     vent = '\n\t\tclutch_vent_time = 0'
     if body.count(vent) != 1 or death.count('\n\t\tstagger_time = 0'+vent+'\n\t\trecovery_time = 0') != 1:
         raise AssertionError('Exactly one ordinary Worker reset required in the recorded death branch')
-    for exact in [NURSERY_WINDOW, FINITE_DEATH_HOOK, hook, vent]:
+    if body.count(FOLLOW_THROUGH) != 1 or death.count('game.state.removed.append(id)' + FOLLOW_THROUGH + hook) != 1:
+        raise AssertionError('Follow-through must follow a committed death and precede the seal handoff')
+    # Restore only the exact approved addition. Unknown target/collision edits
+    # must still reach, and fail, the unchanged frozen hash.
+    body = body.replace(TARGET_MEMORY, OLD_TARGET_ASSIGNMENT, 1)
+    for exact in [NURSERY_WINDOW, FINITE_DEATH_HOOK, FOLLOW_THROUGH, hook, vent]:
         body = body.replace(exact, '', 1)
     return body
 
@@ -185,7 +210,7 @@ class WorkerRegionContract(unittest.TestCase):
         moved = source.replace(FINITE_DEATH_HOOK, '', 1).replace('\n\t\t_committed_variant = -1', '\n\t\t_committed_variant = -1'+FINITE_DEATH_HOOK, 1)
         live = source.replace(FINITE_DEATH_HOOK, '', 1).replace('\n\tif hp == 0:', FINITE_DEATH_HOOK+'\n\tif hp == 0:', 1)
         variants = [source.replace(FINITE_DEATH_HOOK, '', 1), source.replace(FINITE_DEATH_HOOK, FINITE_DEATH_HOOK*2, 1), moved, live]
-        for old,new in [('earned_defeated(self)', 'earned_defeated(null)'), ('earned_defeated(self)', 'earned_defeated(game.player)'), ('and not game.earned_defeated', 'and game.earned_defeated'), ('): return', '): pass')]:
+        for old,new in [('earned_defeated(self)', 'earned_defeated(null)'), ('earned_defeated(self)', 'earned_defeated(game.player)'), ('if not game.earned_defeated', 'if game.earned_defeated'), ('): return', '): pass'), ('defeat_committed = true', 'defeat_committed = false')]:
             variants.append(source.replace(FINITE_DEATH_HOOK, FINITE_DEATH_HOOK.replace(old,new), 1))
         for number,bad in enumerate(variants):
             with self.subTest(number=number), self.assertRaises(AssertionError):
@@ -205,7 +230,7 @@ class WorkerRegionContract(unittest.TestCase):
     def test_unknown_pipeline_mutations_survive_normalization_and_fail_frozen_hash(self):
         source = (ROOT/'game/scripts/enemy.gd').read_text()
         frozen = "c6daf26f01abfee086a8abe10e65a8e63148048f0630c0a8e3144e9e48915b9c"
-        for old,new in [('hp-amount', 'hp-amount*2'), ('amount*0.35', 'amount*0.50'), ('_counter_time = 1.4', '_counter_time = 0.0'), ('collision_layer = 0', 'collision_layer = 4'), ('source.get_parent() == game.level', 'true')]:
+        for old,new in [('hp-amount', 'hp-amount*2'), ('amount*0.35', 'amount*0.50'), ('_counter_time = 1.4', '_counter_time = 0.0'), ('collision_layer = 0', 'collision_layer = 4'), ('source.get_parent() == game.level:', 'true:')]:
             bad = source.replace(old,new,1)
             self.assertNotEqual(bad,source)
             with self.subTest(change=old):
@@ -221,6 +246,9 @@ class WorkerRegionContract(unittest.TestCase):
                     'restore_snapshot':'3cf95d7ed1deb43b34fa39256c53ea5fa6b4af36b9ddb60c50c6c02422126dbf'}
         for name,digest in expected.items():
             body = re.search(r'^func '+name+r'\([^\n]*\n(.*?)(?=^func |\Z)', source, re.M|re.S).group(0)
+            if name == 'restore_snapshot':
+                self.assertEqual(body.count('alerted = record.alerted' + TRANSIENT_RESTORE), 1)
+                body = body.replace(TRANSIENT_RESTORE, '', 1)
             with self.subTest(function=name): self.assertEqual(regions.digest(body.encode()),digest)
         campaign = (ROOT/'game/scripts/campaign.gd').read_text()
         self.assertIn('record.size() != 5',campaign)

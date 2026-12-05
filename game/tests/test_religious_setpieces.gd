@@ -72,7 +72,8 @@ func run() -> void:
 	game.state.new_campaign(0)
 	game.state.level_index = index
 	game.start_level()
-	if not expect(game.playing and game.message == ("ELLIS MARR / RECOVERY TECHNICIAN\n" if index == 0 else "")+layout.data.mission,"Actual map entry must finish gameplay, mission and live MIDI startup"): return
+	var briefing: bool = game.message.begins_with("MARA / ") if index in [0,1] else game.message == layout.data.mission
+	if not expect(game.playing and briefing,"Actual map entry must start gameplay with its authored briefing"): return
 	game.pause_game()
 	await physics_frame
 	if not expect(game.enemies.size() == layout.data.enemies.size() and game.enemies.all(func(actor): return actor.sprite != null and actor.get_children().any(func(node): return node is CollisionShape3D)),"All real authored actors must configure their sprite and capsule before scenery acceptance (intended RED)"): return

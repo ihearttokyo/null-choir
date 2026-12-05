@@ -48,13 +48,18 @@ class Guardians(unittest.TestCase):
    exit=next(k for k in d['interactions'] if k['kind']=='exit')
    self.assertIn(w['id'],exit['requires_defeated'])
    self.assertLess(math.dist(w['cell'],exit['cell']),10)
- def test_modest_health_budget_not_three_hp_sponges(self):
+ def test_authored_multipliers_and_new_role_specific_durability(self):
   for d in self.maps:
    baseline=sum(HP[e['kind']] for e in d['enemies']);new=0
    for e in d['enemies']:
     p=e.get('seal_guardian',e.get('door_warden',{}));new+=int(HP[e['kind']]*p.get('health_multiplier',1))
     if p:self.assertGreaterEqual(p['attack_windup'],.8);self.assertGreaterEqual(p['recovery'],1.1)
+   # Preserve the authored baseline; the runtime applies the new role
+   # multipliers without rewriting saved actor HP or each chapter's data.
    self.assertGreater(new,baseline);self.assertLess(new,baseline*1.15)
+  health=self.enemy.split('static func health_cap',1)[1].split('static func capsule_radius',1)[0]
+  for cue in ['["nursery_warden","choir_avatar"]','*2.2','champion_role == "seal_guardian": durability *= 2.0','champion_role == "door_warden": durability *= 2.4']:
+   self.assertIn(cue,health)
  def test_ordinary_art_capsules_worker_regions_remain(self):
   for role in HP:self.assertIn('"'+role+'": "res://assets/art/sprites/bodies-v1/'+role+'.png"',self.enemy)
   self.assertIn('WorkerHitRegions.bind(sprite,WORKER_REGION_MANIFEST)',self.enemy)
@@ -86,34 +91,24 @@ class Guardians(unittest.TestCase):
  def test_named_telegraph_recovery_and_depth_tested_identity(self):
   self.assertIn('return maxf(WINDUPS[kind],champion.get("attack_windup",0.0))',self.enemy)
   self.assertIn('champion.get("recovery",0.0)',self.enemy)
-  for text in ['label.no_depth_test = false','COMMITTED — EVADE','RECOVERING','champion.name']:
-   self.assertIn(text,self.helper)
- def test_role_identity_persists_in_idle_windup_and_recovery_for_all_champions(self):
-  # Execute the two exact source-extracted status assignments, not native/UI.
+  attach=self.helper.split('static func attach_identity',1)[1].split('static func present_identity',1)[0]
   body=self.helper.split('static func present_identity',1)[1].split('static func defeated',1)[0]
-  self.assertIn('label.text = actor.champion.name+"\\n"+status',body)
-  self.assertNotIn('actor.kind',body) # Same identity rule for every actor role.
-  assignments=[]
-  for condition in ['if actor.telegraph_time > 0:', 'elif actor.recovery_time > 0:']:
-   line=next(x.strip() for x in body.splitlines() if x.strip().startswith(condition))
-   statement=line.split(':',1)[1].strip()
-   match=re.fullmatch(r'status (\+=|=) "([^"\\]*)"',statement)
-   self.assertIsNotNone(match,line);assignments.append(match.groups())
-  profiles=[e.get('seal_guardian',e.get('door_warden')) for d in self.maps for e in d['enemies'] if 'seal_guardian' in e or 'door_warden' in e]
-  self.assertEqual(len(profiles),24)
-  for profile in profiles:
-   role=profile['seal'].upper()+' SEAL' if 'seal' in profile else 'DOOR WARDEN'
-   for phase in ['idle','windup','recovery']:
-    status=role
-    if phase!='idle':
-     operation,value=assignments[0 if phase=='windup' else 1]
-     status=status+value if operation=='+=' else value
-    label=profile['name']+'\n'+status
-    self.assertEqual(label.splitlines()[0],profile['name'])
-    self.assertIn(role,label.splitlines()[1],(profile['name'],phase,label))
-    self.assertEqual(len(label.splitlines()),2)
-    if phase=='windup':self.assertIn('COMMITTED',status);self.assertIn('EVADE',status)
-    elif phase=='recovery':self.assertIn('RECOVERING',status)
+  for cue in ['ChampionInnerSilhouette','ChampionOuterSilhouette','"seal_identity"','"champion_name"']:
+   self.assertIn(cue,attach)
+  self.assertNotIn('Label3D',attach)
+  self.assertNotIn('no_depth_test = true',body)
+  self.assertIn('material.emission_enabled = true',body)
+  self.assertIn('actor.hp > 0',body)
+ def test_champion_cue_distinguishes_idle_windup_and_recovery_without_a_nameplate(self):
+  body=self.helper.split('static func present_identity',1)[1].split('static func _add_ring',1)[0]
+  match=re.search(r'var pulse: float = (\S+) if actor.telegraph_time > 0 else (\S+) if actor.recovery_time > 0 else (\S+)',body)
+  self.assertIsNotNone(match)
+  committed,recovery,idle=map(float,match.groups())
+  self.assertGreater(committed,idle)
+  self.assertGreater(idle,recovery)
+  self.assertGreater(recovery,0)
+  self.assertIn('material.emission_energy_multiplier = pulse',body)
+  self.assertNotIn('actor.kind',body)
  def test_build_identity_main_only_and_no_userdata_rename(self):
   self.assertIn('get_window().title = BuildInfo.DISPLAY_NAME',self.main)
   self.assertIn('_show_menu(BuildInfo.DISPLAY_NAME,',self.main)

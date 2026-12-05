@@ -16,6 +16,13 @@ var lane_nominal_distance := 0.0
 var lane_clipped_distance := 0.0
 var lane_radius := 0.0
 var lane_points: Array[Vector3] = []
+var fan: MultiMeshInstance3D
+var _fan_built := false
+var _fan_aim: Vector3
+var _fan_origin: Vector3
+var _fan_count: int = 0
+var _fan_spread: float = 0.0
+var _fan_radial: bool = false
 
 func _ready() -> void:
 	beam = MeshInstance3D.new()
@@ -53,6 +60,31 @@ func _ready() -> void:
 	lane.top_level = true
 	lane.global_transform = Transform3D.IDENTITY
 	lane.hide()
+	fan = MultiMeshInstance3D.new()
+	fan.name = "CommittedProjectileFan"
+	var fan_dots := MultiMesh.new()
+	fan_dots.transform_format = MultiMesh.TRANSFORM_3D
+	var fan_dot := SphereMesh.new()
+	fan_dot.radius = .055
+	fan_dot.height = .055
+	fan_dot.radial_segments = 6
+	fan_dot.rings = 3
+	fan_dots.mesh = fan_dot
+	fan_dots.instance_count = 72 # Six depth-tested samples for up to twelve lanes.
+	fan_dots.visible_instance_count = 0
+	fan.multimesh = fan_dots
+	var fan_material := StandardMaterial3D.new()
+	fan_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fan_material.albedo_color = Color(.9,.42,.18)
+	fan_material.emission_enabled = true
+	fan_material.emission = fan_material.albedo_color
+	fan_material.emission_energy_multiplier = .65
+	fan.material_override = fan_material
+	fan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fan)
+	fan.top_level = true
+	fan.global_transform = Transform3D.IDENTITY
+	fan.hide()
 
 func _physics_process(delta: float) -> void:
 	var actor = get_parent()
@@ -65,15 +97,17 @@ func _physics_process(delta: float) -> void:
 	if state.is_empty() or state.get("phase") == "dead":
 		_hide_all();queue_free();return
 	var charge: bool = actor.get("kind") == "brute" or (actor.get("kind") == "nursery_warden" and state.get("variant",-1) == 0)
-	if (actor.get("kind") != "worker" and not charge) or state.get("phase") != "windup" or not host.get("playing"):
-		_hide_all();_until_sample = 0.0;_lane_built = false;_lane_progress = -1.0;_lane_invalidated = false;return
+	var fan_count: int = int(state.get("fan_count",0))
+	var projectile_fan: bool = fan_count > 0
+	if (actor.get("kind") != "worker" and not charge and not projectile_fan) or state.get("phase") != "windup" or not host.get("playing"):
+		_hide_all();_until_sample = 0.0;_lane_built = false;_lane_progress = -1.0;_lane_invalidated = false;_fan_built = false;return
 	var player: Variant = host.get("player")
 	var camera: Variant = player.get("camera") if is_instance_valid(player) else null
 	var origin: Vector3 = actor.global_position+Vector3.UP*1.4
 	if not camera is Camera3D or not is_instance_valid(camera) or not camera.is_inside_tree() or not camera.is_position_in_frustum(origin):
 		_hide_all();return
 	if charge:
-		beam.hide()
+		beam.hide();fan.hide()
 		var progress: float = state.get("progress",0.0)
 		if progress < _lane_progress:
 			_lane_built = false;_lane_invalidated = false
@@ -89,6 +123,23 @@ func _physics_process(delta: float) -> void:
 			_lane_built = true
 		lane.visible = not lane_points.is_empty()
 		return
+	if projectile_fan:
+		beam.hide()
+		var aim: Vector3 = actor.get("_committed_aim")
+		var fan_origin: Vector3 = actor.global_position+Vector3.UP*(1.65 if actor.get("kind") == "guardian" else 1.4 if actor.get("kind") == "caster" else 2.8)
+		var requested_spread: float = float(state.get("fan_spread",.13))
+		var requested_radial: bool = bool(state.get("fan_radial",false))
+		if not _fan_built or aim != _fan_aim or fan_origin.distance_to(_fan_origin) > .01 or fan_count != _fan_count or requested_spread != _fan_spread or requested_radial != _fan_radial:
+			_build_fan(actor,state,fan_origin)
+			_fan_aim = aim
+			_fan_origin = fan_origin
+			_fan_count = fan_count
+			_fan_spread = requested_spread
+			_fan_radial = requested_radial
+			_fan_built = true
+		fan.show()
+		return
+	fan.hide()
 	_until_sample -= delta
 	if _until_sample > 0: return
 	_until_sample = 1.0/30.0
@@ -115,6 +166,32 @@ func _physics_process(delta: float) -> void:
 func _hide_all() -> void:
 	beam.hide()
 	lane.hide()
+	fan.hide()
+
+func _build_fan(actor: Node3D, state: Dictionary, origin: Vector3) -> void:
+	var count: int = clampi(int(state.get("fan_count",0)),0,12)
+	if count <= 0:
+		fan.hide();return
+	var aim: Vector3 = state.get("committed_aim",actor.get("_committed_aim"))
+	var direction := aim-origin
+	if direction.length_squared() < .0001:
+		fan.hide();return
+	direction = direction.normalized()
+	var spread: float = float(state.get("fan_spread",.13))
+	var radial: bool = bool(state.get("fan_radial",false))
+	var material: StandardMaterial3D = fan.material_override
+	var role: String = str(actor.get("kind"))
+	material.albedo_color = Color(.96,.38,.18) if role in ["nursery_warden","choir_avatar"] else Color(.96,.68,.27) if role == "guardian" else Color(.85,.48,.22)
+	material.emission = material.albedo_color
+	for lane_index in range(count):
+		var angle: float = float(lane_index)*TAU/count if radial else (lane_index-(count-1)/2.0)*spread
+		var lane_direction: Vector3 = direction.rotated(Vector3.UP,angle)
+		for sample in range(6):
+			var point: Vector3 = origin+lane_direction*(4.0+sample*4.0)
+			fan.multimesh.set_instance_transform(lane_index*6+sample,Transform3D(Basis.IDENTITY,point))
+	fan.multimesh.visible_instance_count = count*6
+	fan.global_transform = Transform3D.IDENTITY
+	fan.show()
 
 func _build_lane(actor: Node3D) -> void:
 	# Nominal movement corridor, NOT a damage radius/prediction of final travel.

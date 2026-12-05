@@ -8,6 +8,9 @@ on:
       - source/art/**
       - game/assets/art/**
       - game/data/05_nursery.json
+      - game/data/earned_supplies.json
+      - game/audio/effects.gd
+      - game/scripts/**
       - source/music/**
       - tools/**
       - tests/**
@@ -28,6 +31,17 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Read the exact shipped v0.099 source inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 30c8eec7875d819a842ef9caaffc7bd51473c901
+          persist-credentials: false
+          path: .v0099-release-inputs
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /game/audio/effects.gd
+            /game/data/earned_supplies.json
+            /game/scripts/
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: ${{ matrix.python }}
@@ -35,11 +49,10 @@ jobs:
         run: |
           python -m pip --isolated install --disable-pip-version-check --no-input --only-binary=:all: --require-hashes --no-deps --index-url https://pypi.org/simple -r .github/requirements-art-ci.txt
           python -c "import PIL; assert PIL.__version__ == '12.2.0'"
-      - run: |
+      - name: Candidate art and source contracts
+        run: |
           python -B tests/test_ossuary_buttress.py
-          python -B tests/test_art.py
           python -B tests/test_intake_chapter_runtime.py
-          python -B tests/test_actor_body_art_ledger.py
           python -B tests/test_main_body_selftest_contract.py
           python -B tests/test_build_iterations.py
           python -B tests/test_macos_archive_identity.py
@@ -51,12 +64,22 @@ jobs:
           python -B tests/test_wall_architecture.py
           python -B tests/test_floor_wall_contact_contract.py
           python -B tests/test_terrain_legacy_fixture_contract.py
-          python -B tests/test_art_consumer_compatibility.py
           python -B tests/test_art_consumer_compatibility_v0098.py
-          python -B tests/test_art_consumer_compatibility_v0099.py
-          python -B tests/test_actor_raw_metadata_privacy.py
           python -B tests/test_worker_regions.py
           python -B tests/test_weapon_raster_ledger.py
-          python -B tests/test_rivet_forward_art_ledger.py
           python -B tests/test_threshold_art_ledger.py
           python -B tests/test_title_theme.py
+      - name: Verify the preview cannot qualify for release and prepare the receipt inputs
+        id: release-view
+        shell: bash
+        run: |
+          python -B tests/art_release_view.py .v0099-release-inputs "$RUNNER_TEMP/qualified-v0099-art"
+      - name: Art assets and exact v0.099 consumer receipts
+        working-directory: ${{ steps.release-view.outputs.root }}
+        run: |
+          python -B tests/test_art.py
+          python -B tests/test_actor_body_art_ledger.py
+          python -B tests/test_art_consumer_compatibility.py
+          python -B tests/test_art_consumer_compatibility_v0099.py
+          python -B tests/test_actor_raw_metadata_privacy.py
+          python -B tests/test_rivet_forward_art_ledger.py
