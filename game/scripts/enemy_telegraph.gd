@@ -25,6 +25,8 @@ var _fan_spread: float = 0.0
 var _fan_radial: bool = false
 
 func _ready() -> void:
+	# Casters, guardians and the Avatar need only the lazily drawn fan.
+	if get_parent().get("kind") in ["caster","guardian","choir_avatar"]: return
 	beam = MeshInstance3D.new()
 	_shape = CylinderMesh.new()
 	_shape.radial_segments = 6
@@ -60,6 +62,9 @@ func _ready() -> void:
 	lane.top_level = true
 	lane.global_transform = Transform3D.IDENTITY
 	lane.hide()
+
+func _ensure_fan() -> void:
+	if is_instance_valid(fan): return
 	fan = MultiMeshInstance3D.new()
 	fan.name = "CommittedProjectileFan"
 	var fan_dots := MultiMesh.new()
@@ -107,7 +112,8 @@ func _physics_process(delta: float) -> void:
 	if not camera is Camera3D or not is_instance_valid(camera) or not camera.is_inside_tree() or not camera.is_position_in_frustum(origin):
 		_hide_all();return
 	if charge:
-		beam.hide();fan.hide()
+		beam.hide()
+		if is_instance_valid(fan): fan.hide()
 		var progress: float = state.get("progress",0.0)
 		if progress < _lane_progress:
 			_lane_built = false;_lane_invalidated = false
@@ -124,7 +130,9 @@ func _physics_process(delta: float) -> void:
 		lane.visible = not lane_points.is_empty()
 		return
 	if projectile_fan:
-		beam.hide()
+		if is_instance_valid(beam): beam.hide()
+		if is_instance_valid(lane): lane.hide()
+		_ensure_fan()
 		var aim: Vector3 = actor.get("_committed_aim")
 		var fan_origin: Vector3 = actor.global_position+Vector3.UP*(1.65 if actor.get("kind") == "guardian" else 1.4 if actor.get("kind") == "caster" else 2.8)
 		var requested_spread: float = float(state.get("fan_spread",.13))
@@ -139,7 +147,7 @@ func _physics_process(delta: float) -> void:
 			_fan_built = true
 		fan.show()
 		return
-	fan.hide()
+	if is_instance_valid(fan): fan.hide()
 	_until_sample -= delta
 	if _until_sample > 0: return
 	_until_sample = 1.0/30.0
@@ -164,9 +172,9 @@ func _physics_process(delta: float) -> void:
 	beam.show()
 
 func _hide_all() -> void:
-	beam.hide()
-	lane.hide()
-	fan.hide()
+	if is_instance_valid(beam): beam.hide()
+	if is_instance_valid(lane): lane.hide()
+	if is_instance_valid(fan): fan.hide()
 
 func _build_fan(actor: Node3D, state: Dictionary, origin: Vector3) -> void:
 	var count: int = clampi(int(state.get("fan_count",0)),0,12)

@@ -186,7 +186,7 @@ func configure(owner_game: Node, spec: Dictionary) -> void:
 	if not champion.is_empty(): champion_identity = SealGuardians.attach_identity(self,champion)
 	if kind == "worker": _worker_regions = WorkerHitRegions.bind(sprite,WORKER_REGION_MANIFEST)
 	if kind == "nursery_warden": _warden_node_binding = WardenPressureWindow.bind(sprite)
-	if kind in ["worker","brute","nursery_warden"]:
+	if kind in ["worker","brute","caster","guardian","nursery_warden","choir_avatar"]:
 		var tell = Telegraph.new()
 		tell.name = "CommittedShotTell"
 		add_child(tell)
@@ -246,6 +246,10 @@ func _physics_process(delta: float) -> void:
 				_searching = false
 				_search_time = 0.0
 	else:
+		# Infighting takes precedence over a search for the player's old position.
+		_has_last_known = false
+		_searching = false
+		_search_time = 0.0
 		target_visible = _line_of_sight(target)
 	if (telegraph_time > 0 or _rush_time > 0) and not _valid_target(_committed_target):
 		telegraph_time = 0

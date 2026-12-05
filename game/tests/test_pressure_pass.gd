@@ -43,6 +43,46 @@ func _entry(main: Node,index: int) -> void:
 	await main.start_level()
 	await physics_frame
 
+func _arranged_enemy(main: Node,role: String,point: Vector3) -> Node3D:
+	var actor := EnemySource.new()
+	main.level.add_child(actor)
+	actor.configure(main,{"id":"arranged_"+role,"kind":role,"cell":[0,0],"yaw":0.0})
+	actor.global_position = point
+	actor.set_physics_process(false)
+	return actor
+
+func _check_fans_and_infighting(main: Node) -> void:
+	var camera: Camera3D = main.player.camera
+	var site := camera.global_position-camera.global_basis.z*8.0-Vector3.UP*1.4
+	var aim: Vector3 = main.player.global_position+Vector3.UP
+	for role in ["caster","guardian","nursery_warden","choir_avatar"]:
+		var actor := _arranged_enemy(main,role,site)
+		var tell := actor.get_node_or_null("CommittedShotTell")
+		if tell == null:
+			check(false,role+" has an attached fan warning")
+			actor.queue_free()
+			continue
+		actor.target = main.player
+		if role in ["nursery_warden","choir_avatar"]: actor._attack_variant = 1
+		actor._begin_attack(aim)
+		tell._physics_process(1.0/60.0)
+		var drawn = tell.get_node_or_null("CommittedProjectileFan")
+		var lanes: int = actor.combat_visual_state()["fan_count"]
+		check(lanes >= 3 and is_instance_valid(drawn) and drawn.visible and drawn.multimesh.visible_instance_count == lanes*6,role+" draws an attached warning for every committed lane")
+		actor.queue_free()
+	var crawler := _arranged_enemy(main,"crawler",site)
+	var worker := _arranged_enemy(main,"worker",site+Vector3.RIGHT*5.0)
+	crawler.alerted = true
+	crawler._has_last_known = true
+	crawler._searching = true
+	crawler._search_time = 0.5
+	crawler.take_damage(1,worker)
+	check(crawler.target == worker,"a living enemy can draw a searcher's attention away from the player")
+	crawler._physics_process(1.0/60.0)
+	check(not crawler._searching and not crawler._has_last_known and crawler._search_time == 0.0,"infighting clears the stale player search")
+	crawler.queue_free()
+	worker.queue_free()
+
 func _run() -> void:
 	var home := OS.get_environment("HOME")
 	if home.is_empty() or not OS.get_user_data_dir().begins_with(home+"/"):
@@ -163,6 +203,7 @@ func _run() -> void:
 		check(spray.size() >= 3,"actual Merciful Warden release creates a projectile fan")
 	else:
 		check(false,"authored Merciful Warden loads")
+	_check_fans_and_infighting(main)
 	main.show_title()
 	main.music.stop()
 	main.effects.stop()
