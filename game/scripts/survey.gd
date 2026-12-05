@@ -3,8 +3,10 @@ extends Node2D
 # Native editable instrument derived from inspected source/art/references/survey-02.png.
 const SealGuardians = preload("res://scripts/seal_guardians.gd")
 const MARKER_ATLAS = preload("res://assets/art/hud/marker_glyphs.png")
-const LEGEND = [["","GATE",52],["seal_blood","BLOOD",126],["seal_ivory","IVORY",212],["story","RECORD",298],["checkpoint","RECOVERY",388],["exit","DESCENT",498]]
-const MAP_FRAME = Rect2(52,62,536,192)
+const PANEL = Rect2(466,110,158,104)
+const MAP_FRAME = Rect2(474,132,142,66)
+const MAP_CELL_SIZE = 6.0
+const MAP_ICON_SIZE = 6.0
 const IVORY = Color(0.9,0.85,0.72)
 const COPPER = Color(0.5,0.31,0.17)
 const AMBER = Color(0.98,0.65,0.25)
@@ -18,15 +20,15 @@ var marker_art: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("re
 func _ready() -> void:
 	hide()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for entry in [[Vector2(52,39),""],[Vector2(52,291),"CLOSE"]]:
+	for entry in [[Vector2(474,114),""],[Vector2(474,201),"CLOSE"]]:
 		var label = Label.new()
 		label.position = entry[0]
 		label.text = entry[1]
 		label.clip_text = true
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.add_theme_font_size_override("font_size",11 if entry[1].is_empty() else 9)
+		label.add_theme_font_size_override("font_size",9 if entry[1].is_empty() else 8)
 		label.add_theme_color_override("font_color",IVORY)
-		label.size = Vector2(536,15)
+		label.size = Vector2(142,12)
 		add_child(label)
 		if entry[1].is_empty(): heading = label
 		else: legend = label
@@ -86,42 +88,32 @@ func _draw() -> void:
 	var view = draw_state()
 	if view.is_empty(): return
 	var layout = game.level.layout
-	heading.text = "SURVEY / "+layout.data.title+"   //   EXPLORED ROUTES ONLY"
-	legend.text = game.preferences.binding_text("survey")+" CLOSE"
-	draw_rect(Rect2(40,32,560,276),Color(0.015,0.018,0.021,0.96))
-	draw_rect(Rect2(40,32,560,276),COPPER,false,2)
-	draw_rect(Rect2(44,36,552,268),IVORY.darkened(0.55),false,1)
-	for corner in [Vector2(40,32),Vector2(600,32),Vector2(40,308),Vector2(600,308)]:
-		draw_circle(corner,3,COPPER)
-	var geometry = _map_geometry(layout)
+	heading.text = "SURVEY  /  "+str(layout.data.title).to_upper()
+	legend.text = game.preferences.binding_text("survey")+" CLOSE · EXPLORED"
+	draw_rect(PANEL,Color(0.015,0.018,0.021,0.88))
+	draw_rect(PANEL,COPPER,false,1)
+	draw_rect(MAP_FRAME,Color(0.025,0.029,0.032,0.94))
+	draw_rect(MAP_FRAME,IVORY.darkened(0.55),false,1)
+	var geometry = _map_geometry(view.player)
 	var scale_map: float = geometry.scale
 	var origin: Vector2 = geometry.origin
 	for cell in view.cells:
 		var point = origin+Vector2(cell)*scale_map
-		draw_rect(Rect2(point,Vector2.ONE*scale_map),Color(AMBER,0.18))
+		var tile_rect: Rect2 = _clip_map_rect(Rect2(point,Vector2.ONE*scale_map))
+		if tile_rect.size.x <= 0.0 or tile_rect.size.y <= 0.0: continue
+		draw_rect(tile_rect,Color(AMBER,0.48))
 		for direction in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 			if layout.is_walkable(cell+direction): continue
 			var a = point+Vector2(scale_map if direction.x > 0 else 0,scale_map if direction.y > 0 else 0)
-			draw_line(a,a+Vector2(0,scale_map) if direction.x else a+Vector2(scale_map,0),IVORY,1)
-	var font = ThemeDB.fallback_font
-	var markers = _icon_placements(view,geometry)
-	for icon in markers:
-		if icon.rect.get_center() != icon.anchor:
-			draw_line(icon.anchor,icon.rect.get_center(),COPPER,1)
-	for icon in markers:
-		if icon.glyph.is_empty():
-			draw_string(font,icon.rect.position+Vector2(8,16),"G",HORIZONTAL_ALIGNMENT_LEFT,-1,11,AMBER)
-		else: _glyph_sprite(icon.glyph,icon.rect,AMBER)
-	for entry in LEGEND:
-		var side: int = 32 if str(entry[0]).begins_with("seal_") else 24
-		var rect = Rect2(entry[2],260,side,side)
-		if entry[0].is_empty(): draw_string(font,rect.position+Vector2(8,16),"G",HORIZONTAL_ALIGNMENT_LEFT,-1,11,AMBER)
-		else: _glyph_sprite(entry[0],rect)
-		draw_string(font,Vector2(rect.end.x+2,278),entry[1],HORIZONTAL_ALIGNMENT_LEFT,-1,9,IVORY)
-	var center = origin+view.player*scale_map
+			_draw_clipped_map_line(a,a+Vector2(0,scale_map) if direction.x else a+Vector2(scale_map,0),IVORY)
+	for icon in _icon_placements(view,geometry):
+		if icon.glyph.is_empty(): draw_rect(icon.rect,AMBER,false,1)
+		else:
+			_glyph_sprite(icon.glyph,icon.rect,AMBER)
+	var center: Vector2 = geometry.player_center
 	var forward = Vector2(-sin(view.yaw),-cos(view.yaw))
 	var side = Vector2(-forward.y,forward.x)
-	draw_colored_polygon(PackedVector2Array([center+forward*5,center-forward*3+side*3,center-forward*3-side*3]),IVORY)
+	draw_colored_polygon(PackedVector2Array([center+forward*4,center-forward*2.5+side*2,center-forward*2.5-side*2]),IVORY)
 
 func _glyph_region(id: String) -> Rect2:
 	var cell: Array = marker_art[id].region
@@ -130,40 +122,40 @@ func _glyph_region(id: String) -> Rect2:
 func _glyph_sprite(id: String, rect: Rect2, tint: Color = IVORY) -> void:
 	draw_texture_rect_region(MARKER_ATLAS,rect,_glyph_region(id),tint)
 
-func _map_geometry(layout) -> Dictionary:
-	var low = Vector2(INF,INF)
-	var high = Vector2(-INF,-INF)
-	for cell in layout.tiles:
-		low = low.min(Vector2(cell))
-		high = high.max(Vector2(cell)+Vector2.ONE)
-	var scale_map = minf(496/(high.x-low.x),152/(high.y-low.y))
-	return {"scale":scale_map,"origin":Vector2(320,158)-(high+low)*0.5*scale_map}
+func _map_geometry(player: Vector2) -> Dictionary:
+	var center: Vector2 = MAP_FRAME.get_center()
+	return {"scale":MAP_CELL_SIZE,"origin":center-player*MAP_CELL_SIZE,"player_center":center}
 
 func _icon_placements(view: Dictionary, geometry: Dictionary) -> Array:
 	var placed: Array = []
-	var player_center: Vector2 = geometry.origin+view.player*geometry.scale
-	var occupied: Array[Rect2] = [Rect2(player_center-Vector2(6,6),Vector2(12,12))]
+	var scale_map: float = float(geometry.scale)
+	var origin: Vector2 = geometry.origin
+	var player_center: Vector2 = geometry.player_center
+	var player_bounds := Rect2(player_center-Vector2(5,5),Vector2(10,10))
 	for icon in view.icons:
-		var side: int = 32 if icon.glyph.begins_with("seal_") else 24
-		var anchor: Vector2 = geometry.origin+(Vector2(icon.cell)+Vector2(0.5,0.5))*geometry.scale
-		var desired = Rect2(anchor-Vector2.ONE*side/2,Vector2.ONE*side)
-		var candidates: Array[Vector2] = [desired.position]
-		# Local callouts retain neighboring meanings; leaders preserve their true map cells.
-		for offset in [Vector2(0,-34),Vector2(0,34),Vector2(-34,0),Vector2(34,0)]:
-			candidates.append(desired.position+offset)
-		for y in range(62,223,34):
-			for x in range(52,557,34): candidates.append(Vector2(x,y))
-		for point in candidates:
-			var rect = Rect2(point.clamp(MAP_FRAME.position,MAP_FRAME.end-desired.size),desired.size)
-			var clear: bool = true
-			for other in occupied:
-				if rect.grow(2).intersects(other):
-					clear = false
-					break
-			if not clear: continue
-			var marker: Dictionary = icon.duplicate()
-			marker.merge({"rect":rect,"anchor":anchor})
-			placed.append(marker)
-			occupied.append(rect)
-			break
+		var center: Vector2 = origin+(Vector2(icon.cell)+Vector2(0.5,0.5))*scale_map
+		var rect := Rect2(center-Vector2.ONE*MAP_ICON_SIZE*0.5,Vector2.ONE*MAP_ICON_SIZE)
+		if not _rect_inside_map(rect) or rect.intersects(player_bounds): continue
+		placed.append({"rect":rect,"glyph":str(icon.glyph)})
 	return placed
+
+func _rect_inside_map(rect: Rect2) -> bool:
+	return rect.position.x >= MAP_FRAME.position.x and rect.position.y >= MAP_FRAME.position.y and rect.end.x <= MAP_FRAME.end.x and rect.end.y <= MAP_FRAME.end.y
+
+func _clip_map_rect(rect: Rect2) -> Rect2:
+	var start: Vector2 = rect.position.max(MAP_FRAME.position)
+	var finish: Vector2 = rect.end.min(MAP_FRAME.end)
+	if finish.x <= start.x or finish.y <= start.y: return Rect2()
+	return Rect2(start,finish-start)
+
+func _draw_clipped_map_line(from: Vector2, to: Vector2, color: Color) -> void:
+	if is_equal_approx(from.x,to.x):
+		if from.x < MAP_FRAME.position.x or from.x > MAP_FRAME.end.x: return
+		var first_y: float = maxf(minf(from.y,to.y),MAP_FRAME.position.y)
+		var last_y: float = minf(maxf(from.y,to.y),MAP_FRAME.end.y)
+		if last_y > first_y: draw_line(Vector2(from.x,first_y),Vector2(from.x,last_y),color,1)
+	else:
+		if from.y < MAP_FRAME.position.y or from.y > MAP_FRAME.end.y: return
+		var first_x: float = maxf(minf(from.x,to.x),MAP_FRAME.position.x)
+		var last_x: float = minf(maxf(from.x,to.x),MAP_FRAME.end.x)
+		if last_x > first_x: draw_line(Vector2(first_x,from.y),Vector2(last_x,from.y),color,1)

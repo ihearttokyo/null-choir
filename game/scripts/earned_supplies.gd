@@ -1,8 +1,8 @@
 extends RefCounted
 ## Finite primitive state; no Node/Object deserialization and no random rewards.
 const REGISTRY_PATH = "res://data/earned_supplies.json"
-const REGISTRY_SHA = "c79fada58cccd0faf3926074d3dbad7f51b4e7e8c0521e95a04ac07891388d49"
-const CAPS = [0,180,32,240,24,120]
+const REGISTRY_SHA = "dbccffc56f5df61026a55f6e3131b4fb8ecb2fc4546af1e1318ab3863ba0e011"
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
 static var _registry: Dictionary = {}
 
 static func registry() -> Dictionary:
@@ -179,8 +179,9 @@ static func collect(snapshot: Dictionary, layout, difficulty: int, id: String) -
 				next.weapon=int(grant.weapon) # Preserve existing newly-acquired auto-equip.
 			transferred=int(drops[index].remaining) # Redundant unlock is finite too.
 		"ammo":
-			transferred=mini(int(drops[index].remaining),maxi(0,CAPS[int(grant.weapon)]-int(next.ammo[int(grant.weapon)])))
-			next.ammo[int(grant.weapon)]+=transferred
+			var pool: int = AmmoPools.pool_for(int(grant.weapon))
+			transferred=mini(int(drops[index].remaining),maxi(0,AmmoPools.capacity_for(int(grant.weapon))-int(next.ammo[pool])))
+			next.ammo[pool]+=transferred
 		"armor":
 			transferred=mini(int(drops[index].remaining),maxi(0,200-int(next.armor)))
 			next.armor+=transferred

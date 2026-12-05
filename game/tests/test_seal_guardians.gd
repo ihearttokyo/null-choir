@@ -63,8 +63,12 @@ func run() -> void:
 			check(matches.size() == 1,"one actual bearer")
 			if matches.size() != 1: continue
 			var actor = matches[0]
-			check(actor.max_hp > actor.health_cap(actor.kind,1),"seal bearer stronger than base role")
-			check(actor.champion_identity is Label3D and not actor.champion_identity.no_depth_test,"visible depth-tested named identity")
+			var authored_hp: int = actor.health_cap(actor.kind,1,float(Seals.profile(Seals.bearer_spec(game.level.layout,actor.id)).get("health_multiplier",1.0)))
+			check(actor.max_hp >= authored_hp and (actor.kind in ["nursery_warden","choir_avatar"] or actor.max_hp >= authored_hp*2),"seal bearer has a multiple of its old authored durability")
+			var cue = actor.champion_identity
+			check(cue is Node3D and not cue is Label3D and cue.get_meta("seal_identity","") == key.key and cue.get_child_count() == 2,"seal bearer has its own non-text identity")
+			for ring in cue.get_children():
+				check(ring is MeshInstance3D and ring.material_override.emission_enabled and not ring.material_override.no_depth_test,"visible depth-tested seal rings")
 			game.collect_key(key.id)
 			check(not key.key in game.state.keys and not key.id in game.state.removed,"live guardian blocks direct collection")
 			check(not game.level.markers[key.id].visible,"live guardian has no free floor marker")

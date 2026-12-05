@@ -2,8 +2,10 @@ extends RefCounted
 
 const SAVE_PATH = "user://preferences.json"
 const DEFAULTS = {"sensitivity":1.0,"invert_y":false,"head_bob":true,"camera_shake":true,"reduced_damage_flashes":false,"auto_aim":false,"music_volume":0.65,"effects_volume":0.8,"sound_test_reduced_motion":false}
-const ACTIONS = ["move_forward","move_back","move_left","move_right","interact","pause","fire","weapon_previous","weapon_next","look_left","look_right","look_up","look_down","weapon_1","weapon_2","weapon_3","weapon_4","weapon_5","weapon_6","survey","run","use_asset"]
+const ACTIONS = ["move_forward","move_back","move_left","move_right","interact","pause","fire","weapon_previous","weapon_next","look_left","look_right","look_up","look_down","weapon_1","weapon_2","weapon_3","weapon_4","weapon_5","weapon_6","survey","records","run","use_asset"]
 const V4_ADDITIONS = ["run","use_asset"] # One joint v4 transition.
+const V5_ADDITIONS = ["records"] # Rebindable recovered-record reader.
+const BINDING_FALLBACK_KEYS = [KEY_F,KEY_G,KEY_H,KEY_K,KEY_L,KEY_N,KEY_P,KEY_T,KEY_Y,KEY_U,KEY_I,KEY_O,KEY_B,KEY_V,KEY_C,KEY_X,KEY_Z,KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9,KEY_F10,KEY_F11,KEY_F12]
 var values: Dictionary = DEFAULTS.duplicate()
 var bindings: Dictionary = default_bindings()
 
@@ -13,8 +15,9 @@ static func default_bindings() -> Dictionary:
 	var keys = [KEY_W,KEY_S,KEY_A,KEY_D,KEY_E,KEY_ESCAPE]
 	for i in keys.size(): result[ACTIONS[i]].append(_key(keys[i]))
 	result.weapon_previous.append(_key(KEY_Q))
-	result.weapon_next.append(_key(KEY_TAB))
-	result.survey.append(_key(KEY_M))
+	result.weapon_next.append(_key(KEY_R))
+	result.survey.append(_key(KEY_TAB))
+	result.records.append(_key(KEY_J))
 	result.run.append(_key(KEY_SHIFT))
 	result.run.append({"kind":"joy","code":JOY_BUTTON_LEFT_STICK})
 	result.use_asset.append(_key(KEY_SPACE))
@@ -111,12 +114,13 @@ func _event(binding: Dictionary) -> InputEvent:
 	return event
 
 func to_dict() -> Dictionary:
-	return {"version":4,"values":values.duplicate(),"bindings":bindings.duplicate(true)}
+	return {"version":5,"values":values.duplicate(),"bindings":bindings.duplicate(true)}
 
 func from_dict(data: Dictionary) -> bool:
-	if data.size() != 3 or not _integer(data.get("version"),1,4): return false
+	if data.size() != 3 or not _integer(data.get("version"),1,5): return false
 	var options = data.get("values")
 	var controls = data.get("bindings")
+	var added_v1_survey := false
 	if not options is Dictionary: return false
 	if data.version == 1:
 		if options.size() != 7 or options.has("reduced_damage_flashes") or options.has("sound_test_reduced_motion"): return false
@@ -127,23 +131,50 @@ func from_dict(data: Dictionary) -> bool:
 		if options.size() != 8 or options.has("sound_test_reduced_motion"): return false
 		options = options.duplicate()
 		options.sound_test_reduced_motion = DEFAULTS.sound_test_reduced_motion
-	# One shared v4 transition. V1 also predates survey; reject injected new
-	# actions in old envelopes before adding defaults to a private copy.
+	# V4 jointly added run/use_asset. V1 also predates survey; reject injected
+	# newer actions in old envelopes before adding defaults to a private copy.
 	if data.version <= 3:
 		if not controls is Dictionary: return false
-		var old_count: int = ACTIONS.size()-V4_ADDITIONS.size()
+		var old_count: int = ACTIONS.size()-V4_ADDITIONS.size()-V5_ADDITIONS.size()
 		if data.version==1:
 			# Historical v1 legitimately exists both before and after survey.
 			if controls.size()!=old_count and (controls.size()!=old_count-1 or controls.has("survey")): return false
 		elif controls.size()!=old_count: return false
-		for action in V4_ADDITIONS:
+		for action in V4_ADDITIONS+V5_ADDITIONS:
 			if controls.has(action): return false
 		controls=controls.duplicate(true)
 		for action in V4_ADDITIONS: controls[action]=default_bindings()[action]
-	# One additive action; retain all existing v1 user bindings.
-	if data.version == 1 and controls is Dictionary and controls.size() == ACTIONS.size()-1 and not controls.has("survey"):
+	# V1 without survey keeps every old binding and receives its current default.
+	if data.version == 1 and controls is Dictionary and controls.size() == ACTIONS.size()-V5_ADDITIONS.size()-1 and not controls.has("survey"):
 		controls = controls.duplicate(true)
 		controls.survey = default_bindings().survey
+		added_v1_survey = true
+	# V5 adds records to every older envelope without replacing any user action.
+	if data.version <= 4:
+		if not controls is Dictionary or controls.size() != ACTIONS.size()-V5_ADDITIONS.size() or controls.has("records"): return false
+		controls = controls.duplicate(true)
+		# Preserve a custom R; move only stock weapon-cycle Tab, choosing a free
+		# explicit fallback key if R already belongs to another action.
+		var stock_cycle_tab := _key(KEY_TAB)
+		if _has_binding(controls,"weapon_next",stock_cycle_tab):
+			var cycle_key := _key(KEY_R)
+			if _binding_used_elsewhere(controls,"weapon_next",cycle_key):
+				cycle_key = _unused_keyboard_binding(controls,"weapon_next")
+			if cycle_key.is_empty(): return false
+			_replace_legacy_default(controls,"weapon_next",stock_cycle_tab,cycle_key)
+		# J is the normal records key; preserve a custom J and choose an unused
+		# fallback only for this newly introduced action when necessary.
+		var records_key := _key(KEY_J)
+		if _binding_used_elsewhere(controls,"records",records_key):
+			records_key = _unused_keyboard_binding(controls,"records")
+		if records_key.is_empty(): return false
+		for action in V5_ADDITIONS: controls[action] = [records_key]
+		var tab_binding := _key(KEY_TAB)
+		if added_v1_survey and _binding_used_elsewhere(controls,"survey",tab_binding):
+			# Preserve an existing custom Tab action instead of adding a duplicate.
+			_replace_legacy_default(controls,"survey",tab_binding,_key(KEY_M))
+		elif not _binding_used_elsewhere(controls,"survey",tab_binding):
+			_replace_legacy_default(controls,"survey",_key(KEY_M),tab_binding)
 	if options.size() != DEFAULTS.size(): return false
 	for key in DEFAULTS:
 		var value = options.get(key)
@@ -164,6 +195,34 @@ func from_dict(data: Dictionary) -> bool:
 	values = options.duplicate()
 	bindings = controls.duplicate(true)
 	return true
+
+func _replace_legacy_default(controls: Dictionary, action: String, old_binding: Dictionary, new_binding: Dictionary) -> void:
+	var events: Variant = controls.get(action,[])
+	if not events is Array: return
+	var old_index: int = events.find(old_binding)
+	if old_index < 0: return
+	var migrated: Array = events.duplicate(true)
+	migrated[old_index] = new_binding.duplicate(true)
+	controls[action] = migrated
+
+func _has_binding(controls: Dictionary, action: String, binding: Dictionary) -> bool:
+	var events: Variant = controls.get(action,[])
+	return events is Array and binding in events
+
+func _binding_used_elsewhere(controls: Dictionary, action: String, binding: Dictionary) -> bool:
+	for other_action in controls:
+		if str(other_action) == action: continue
+		var events: Variant = controls[other_action]
+		if not events is Array: continue
+		for event in events:
+			if event is Dictionary and event == binding: return true
+	return false
+
+func _unused_keyboard_binding(controls: Dictionary, action: String) -> Dictionary:
+	for code in BINDING_FALLBACK_KEYS:
+		var candidate := _key(int(code))
+		if not _binding_used_elsewhere(controls,action,candidate): return candidate
+	return {}
 
 func _integer(value: Variant, low: int, high: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and value == floor(value) and value >= low and value <= high

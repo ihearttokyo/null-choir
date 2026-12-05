@@ -1,11 +1,16 @@
 extends RefCounted
 # Named champions reuse the approved actor art and role attacks. Their committed
-# windup/recovery is explicit; seal state belongs to Campaign, never visual nodes.
+# windup/recovery is explicit; Campaign owns seal state, while cues are presentation only.
 const CriticalPractical = preload("res://scripts/critical_actor_practical.gd")
 const CORPSE_SCALE = {"crawler":3.8,"worker":3.65,"caster":3.65,"brute":4.4,"guardian":4.7,"summoner":5.6,"nursery_warden":7.3,"choir_avatar":7.6}
 
 static func profile(spec: Dictionary) -> Dictionary:
 	return spec.get("seal_guardian",spec.get("door_warden",{}))
+
+static func health_role(spec: Dictionary) -> String:
+	if spec.has("seal_guardian"): return "seal_guardian"
+	if spec.has("door_warden"): return "door_warden"
+	return ""
 
 static func bearer_spec(layout, guardian: String) -> Dictionary:
 	for spec in layout.data.enemies:
@@ -30,28 +35,48 @@ static func interaction_position(game, spec: Dictionary) -> Vector3:
 		if not drop.is_empty(): return Vector3(drop.position[0],drop.position[1],drop.position[2])
 	return game.level.layout.world_position(spec.cell)
 
-static func attach_identity(actor, champion: Dictionary) -> Label3D:
-	var label = Label3D.new()
-	label.name = "SealGuardianIdentity"
-	label.text = champion.name+"\n"+(champion.get("seal","").to_upper()+" SEAL" if champion.has("seal") else "DOOR WARDEN")
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = false
-	label.font_size = 28
-	label.outline_size = 6
-	label.pixel_size = .008
-	label.modulate = Color(.96,.86,.64)
-	label.position.y = actor.get_child(0).shape.height+.55
-	actor.add_child(label)
-	return label
+static func attach_identity(actor, champion: Dictionary) -> Node3D:
+	# Depth-tested emissive rings distinguish the named bearer without floating
+	# text over the approved actor silhouette. The seal remains attached as data
+	# and uses a stable Blood / Ivory color cue.
+	var cue := Node3D.new()
+	cue.name = "ChampionSilhouetteCue"
+	cue.set_meta("seal_identity",str(champion.get("seal","")))
+	cue.set_meta("champion_name",str(champion.get("name","")))
+	cue.position.y = actor.get_child(0).shape.height*0.56
+	actor.add_child(cue)
+	var seal: String = str(champion.get("seal",""))
+	var color := Color(.9,.28,.2) if seal == "blood" else Color(.97,.79,.48) if seal == "ivory" else Color(.94,.48,.16)
+	_add_ring(cue,"ChampionInnerSilhouette",.82,.9,color)
+	_add_ring(cue,"ChampionOuterSilhouette",1.12,1.18,color.lightened(.18))
+	return cue
 
-static func present_identity(actor, label: Label3D) -> void:
-	label.visible = actor.hp > 0 and actor.position.distance_to(actor.game.player.position) < 34
-	label.modulate = Color(1,.58,.24) if actor.telegraph_time > 0 else Color(.96,.86,.64)
-	var seal: String = actor.champion.get("seal","")
-	var status: String = seal.to_upper()+" SEAL" if not seal.is_empty() else "DOOR WARDEN"
-	if actor.telegraph_time > 0: status += " · COMMITTED — EVADE"
-	elif actor.recovery_time > 0: status += " · RECOVERING"
-	label.text = actor.champion.name+"\n"+status
+static func present_identity(actor, cue: Node3D) -> void:
+	cue.visible = actor.hp > 0 and is_instance_valid(actor.game.player) and actor.position.distance_to(actor.game.player.position) < 34
+	var pulse: float = 1.0 if actor.telegraph_time > 0 else .58 if actor.recovery_time > 0 else .76
+	for child in cue.get_children():
+		if child is MeshInstance3D and child.material_override is StandardMaterial3D:
+			var material: StandardMaterial3D = child.material_override
+			material.emission_energy_multiplier = pulse
+
+static func _add_ring(parent: Node3D, name: String, inner_radius: float, outer_radius: float, color: Color) -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = inner_radius
+	torus.outer_radius = outer_radius
+	torus.rings = 24
+	torus.ring_segments = 6
+	var mesh := MeshInstance3D.new()
+	mesh.name = name
+	mesh.mesh = torus
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = .76
+	mesh.material_override = material
+	parent.add_child(mesh)
 
 static func defeated(game, actor) -> void:
 	var spec = bearer_spec(game.level.layout,actor.id)

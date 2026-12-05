@@ -4,9 +4,10 @@ const GroundMovement = preload("res://scripts/ground_movement.gd")
 const Variation = preload("res://scripts/weapon_variation.gd")
 const Projectile = preload("res://scripts/projectile.gd")
 const SpriteHitQuery = preload("res://scripts/sprite_hit_query.gd")
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
 const WEAPONS = [
 	{"name":"IMPACT TOOL","asset":"painted-v3/impact_tool","damage":28,"interval":0.36,"range":2.7,"pellets":1,"max_ammo":0,"low_ammo":0,"useful_range":2.7},
-	{"name":"RIVET PISTOL","asset":"native-v5/rivet_pistol","damage":22,"interval":0.21,"range":140.0,"pellets":1,"max_ammo":180,"low_ammo":20,"useful_range":140.0},
+	{"name":"RIVET PISTOL","asset":"native-v5/rivet_pistol","damage":22,"interval":0.21,"range":140.0,"pellets":1,"max_ammo":240,"low_ammo":20,"useful_range":140.0},
 	{"name":"SCATTERGUN","asset":"painted-v3/scattergun","damage":15,"interval":0.7,"range":32.0,"pellets":7,"max_ammo":32,"low_ammo":4,"useful_range":8.0},
 	{"name":"SAWTOOTH REPEATER","asset":"painted-v3/sawtooth_repeater","damage":16,"interval":0.085,"range":140.0,"pellets":1,"max_ammo":240,"low_ammo":30,"useful_range":24.0},
 	{"name":"MARROW LAUNCHER","asset":"painted-v3/marrow_launcher","damage":110,"interval":0.8,"range":96.0,"pellets":1,"max_ammo":24,"low_ammo":3,"useful_range":48.0},
@@ -31,8 +32,12 @@ var _repeater_spread: float:
 		if game != null: game.state.repeater_heat = clampf(value,0.0,0.07)
 var _visual_sequence: Array[int] = [0,0,0,0,0,0]
 var active_play_time: float = 0.0
+var _combat_relay_remaining: float = 0.0
+var _combat_relay_primed: bool = false
 var _last_shots: Array[float] = [-INF,-INF,-INF,-INF,-INF,-INF]
+var _repeat_release_intervals: Array[float] = [0.0,0.0,0.0,0.0,0.0,0.0]
 var _repeat_weapon: int = -1
+var _repeat_started_at: float = -1.0
 var _fire_pressed: bool = false
 var _weapon_intent: int = -1
 var _fire_release_required: bool = false
@@ -90,6 +95,9 @@ func _physics_process(delta: float) -> void:
 	var held := Input.is_action_pressed("fire") and not _fire_release_required
 	if _repeat_weapon >= 0 and (not held or _repeat_weapon != game.state.weapon): _end_repeat()
 	active_play_time += delta
+	if _combat_relay_primed:
+		_combat_relay_remaining = maxf(0.0,_combat_relay_remaining-delta)
+		if _combat_relay_remaining <= 0.0: _combat_relay_primed = false
 	for index in range(weapon_cooldowns.size()):
 		var remaining := weapon_cooldowns[index]-delta
 		weapon_cooldowns[index] = remaining if index == _repeat_weapon and held else maxf(0,remaining)
@@ -160,6 +168,15 @@ func shot_age(index: int = -1) -> float:
 	if index < 0: index = game.state.weapon
 	return active_play_time-_last_shots[index]
 
+func combat_relay_seconds() -> float:
+	return _combat_relay_remaining if _combat_relay_primed else 0.0
+
+func prime_combat_relay() -> void:
+	if not _current_map() or not game.playing or game.state.health <= 0: return
+	# A second close defeat refreshes the same single charge; it never stacks.
+	_combat_relay_remaining = 3.0
+	_combat_relay_primed = true
+
 func last_shot_sequence(index: int = -1) -> int:
 	return _visual_sequence[game.state.weapon if index < 0 else index]
 
@@ -172,8 +189,11 @@ func weapon_frame() -> int:
 func _end_repeat() -> void:
 	if _repeat_weapon < 0: return
 	var index := _repeat_weapon
-	weapon_cooldowns[index] = maxf(weapon_cooldowns[index],WEAPONS[index].interval-shot_age(index))
+	var minimum_recovery: float = _repeat_release_intervals[index]
+	if minimum_recovery <= 0.0: minimum_recovery = WEAPONS[index].interval
+	weapon_cooldowns[index] = maxf(weapon_cooldowns[index],minimum_recovery-shot_age(index))
 	_repeat_weapon = -1
+	_repeat_started_at = -1.0
 
 func cancel_actions() -> void:
 	velocity = Vector3.ZERO
@@ -192,7 +212,8 @@ func fire() -> bool:
 	if not _current_map() or not game.playing or game.state.health <= 0: return false
 	var original_map: Node = game.level
 	var index = game.state.weapon
-	if index > 0 and game.state.ammo[index] <= 0:
+	var ammo_pool: int = AmmoPools.pool_for(index)
+	if ammo_pool > 0 and game.state.ammo[ammo_pool] <= 0:
 		if dry_fire_time <= 0:
 			dry_fire_time = 0.35
 			if game.has_method("dry_fire"): game.dry_fire(index)
@@ -202,19 +223,28 @@ func fire() -> bool:
 		game.state.weapon = 0
 		for offset in range(1,inventory.size()+1):
 			var candidate = inventory[posmod(selected+offset,inventory.size())]
-			if candidate > 0 and game.state.ammo[candidate] > 0:
+			var candidate_pool: int = AmmoPools.pool_for(candidate)
+			if candidate_pool > 0 and game.state.ammo[candidate_pool] > 0:
 				game.state.weapon = candidate
 				break
 		_end_repeat()
 		return false
 	if cooldown > 0: return false
 	# Same accepted-fire transaction as ammo/cooldown, before reentrant callbacks.
+	var relay_recock := _combat_relay_primed and _combat_relay_remaining > 0.0
 	var sequence: int = game.state.shot_sequence[index]
 	game.state.shot_sequence[index] = (sequence+1)%Variation.PERIOD
 	_visual_sequence[index] = sequence
-	if index > 0: game.state.ammo[index] -= 1
 	var weapon = WEAPONS[index]
 	var held := Input.is_action_pressed("fire") and not _fire_release_required
+	var continuing_press: bool = held and _repeat_weapon == index
+	var shell_cost: int = 1
+	var pellet_count: int = int(weapon.pellets)
+	if index == 2 and continuing_press and _repeat_started_at >= 0.0 and active_play_time-_repeat_started_at >= 0.32 and game.state.ammo[ammo_pool] >= 2:
+		shell_cost = 2
+		pellet_count = 14
+	if ammo_pool > 0:
+		game.state.ammo[ammo_pool] -= shell_cost
 	var recovery: float = weapon.interval
 	if _repeat_weapon == index and held:
 		recovery += cooldown
@@ -222,9 +252,19 @@ func fire() -> bool:
 		if recovery <= 0:
 			recovery = weapon.interval-fposmod(-cooldown,weapon.interval)
 		if is_zero_approx(recovery): recovery = weapon.interval
+	if relay_recock: recovery *= 0.75
+	_repeat_release_intervals[index] = recovery if relay_recock else weapon.interval
 	cooldown = recovery
+	if relay_recock:
+		_combat_relay_primed = false
+		_combat_relay_remaining = 0.0
 	_last_shots[index] = active_play_time
-	_repeat_weapon = index if held else -1
+	if held:
+		if not continuing_press: _repeat_started_at = active_play_time
+		_repeat_weapon = index
+	else:
+		_repeat_weapon = -1
+		_repeat_started_at = -1.0
 	shot_flash = 0.12
 	recoil = 1
 	game.shot(index)
@@ -269,10 +309,12 @@ func fire() -> bool:
 		return true
 	var right = direction.cross(camera.global_basis.y).normalized()
 	var up = right.cross(direction).normalized()
-	for pellet in range(weapon.pellets):
+	for pellet in range(pellet_count):
 		if not _shot_current(original_map): break
-		var spread = SPREAD[pellet] if weapon.pellets > 1 else Vector2.ZERO
-		if index == 2: spread = Variation.scatter(sequence,pellet,spread)
+		var spread = SPREAD[pellet % int(weapon.pellets)] if weapon.pellets > 1 else Vector2.ZERO
+		if index == 2:
+			if pellet >= 7: spread *= 0.70
+			spread = Variation.scatter(sequence,pellet,spread)
 		if index == 3:
 			spread = Variation.disk(sequence,index,0)*_repeater_spread
 			_repeater_spread = minf(0.07,_repeater_spread+0.004)

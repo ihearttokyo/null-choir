@@ -2,6 +2,7 @@ extends Node2D
 
 const SealGuardians = preload("res://scripts/seal_guardians.gd")
 const Variation = preload("res://scripts/weapon_variation.gd")
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
 const Survey = preload("res://scripts/survey.gd")
 const AMMO_ATLAS = preload("res://assets/art/effects/ammo_vfx.png")
 const HUD_ATLAS = preload("res://assets/art/hud/hud_kit.png")
@@ -53,10 +54,15 @@ func _ready() -> void:
 	_label("AmmoValue",Rect2(367,323,105,27),18)
 	_label("AmmoCapacity",Rect2(428,348,44,12),7,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label("AmmoStatus",Rect2(367,348,59,12),8)
+	_label("FireModeHint",Rect2(352,301,128,13),8,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label("RecoveryProgress",Rect2(558,348,76,12),8,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label("SupplyPrompt",Rect2(96,225,448,24),10,HORIZONTAL_ALIGNMENT_CENTER)
 	_label("InteractionPrompt",Rect2(128,250,384,32),12,HORIZONTAL_ALIGNMENT_CENTER)
 	_label("InteractionBinding",Rect2(96,286,448,30),11,HORIZONTAL_ALIGNMENT_CENTER)
+	var relay_label := _label("RelayTimer",Rect2(552,299,80,14),8,HORIZONTAL_ALIGNMENT_RIGHT)
+	relay_label.add_theme_color_override("font_color",AMBER)
+	relay_label.text = "FOLLOW-THRU READY"
+	relay_label.visible = false
 	message_label = _label("Transmission",Rect2(16,64,608,68),12)
 	survey = Survey.new()
 	survey.game = game
@@ -89,7 +95,8 @@ func draw_state() -> Dictionary:
 	for index in game.player.WEAPONS.size():
 		var weapon: Dictionary = game.player.WEAPONS[index]
 		var owned: bool = index in state.owned_weapons
-		var amount: int = state.ammo[index]
+		var pool: int = int(AmmoPools.pool_for(index)) if index > 0 else -1
+		var amount: int = int(state.ammo[pool]) if pool >= 0 and pool < state.ammo.size() else 0
 		arsenal.append({"owned":owned,"selected":index == state.weapon,
 			"empty":owned and index > 0 and amount == 0,
 			"low":owned and index > 0 and amount > 0 and amount <= weapon.get("low_ammo",0)})
@@ -113,6 +120,23 @@ func draw_state() -> Dictionary:
 		seal_text.append(str(key).to_upper()+(" [+]" if owned else " [-]"))
 		if owned: recovered += 1
 	var objective = "RECOVER SEALS %d/%d" % [recovered,required.size()] if recovered < required.size() else "OPEN GATE" if closed_gate else "BREAK THE RESTRAINT" if pending_manifestation else "REACH DESCENT"
+	var seal_state_text: String = "  ".join(seal_text)
+	var early_intake: bool = state.level_index == 0 and data.get("id","") == "intake"
+	var early_foundry: bool = state.level_index == 1 and data.get("id","") == "foundry"
+	if early_intake:
+		if recovered < required.size():
+			objective = "RESCUE MARA AT THE SERVICE LIFT"
+			seal_state_text = "TWO SEALS OPEN THE LIFT\n"+seal_state_text
+		elif closed_gate:
+			objective = "OPEN THE SERVICE LIFT FOR MARA"
+	elif early_foundry:
+		if recovered < required.size():
+			objective = "OVERRIDE THE FALSE ORDER"
+			var blood_mark: String = "+" if "blood" in state.keys else "-"
+			var ivory_mark: String = "+" if "ivory" in state.keys else "-"
+			seal_state_text = "FURNACE WEST: BLOOD ["+blood_mark+"]  CRUCIBLE EAST: IVORY ["+ivory_mark+"]\nFIRST SEAL WAKES THAT SIDE'S RETURN"
+		elif closed_gate:
+			objective = "OPEN THE EXIT GATE"
 	var boss: Dictionary = {}
 	for actor in game.enemies:
 		if is_instance_valid(actor) and actor._current_map() and actor.active and actor.hp > 0 and actor.kind in ["nursery_warden","choir_avatar"]:
@@ -134,7 +158,8 @@ func draw_state() -> Dictionary:
 		else:
 			match interaction.get("kind",""):
 				"key": prompt = "WALK OVER TO RECOVER "+str(interaction.get("key","")).to_upper()+" SEAL"
-				"story": prompt = "READ MAINTENANCE RECORD"
+				"story": prompt = "COPY MAINTENANCE RECORD"
+				"pressure_fixture": prompt = str(interaction.get("prompt",""))
 				"intake_machine":
 					if interaction.get("machine_id","") == "skin_bell":
 						prompt = "DAMP BELL PRESSURE" if interaction.get("mode","") == "coupled" else "RECOUPLE BELL PRESSURE"
@@ -146,28 +171,39 @@ func draw_state() -> Dictionary:
 						if SealGuardians.exit_warden_required(state,id): prompt = "MANIFESTATION STILL LIVING"
 	var empty: bool = arsenal[state.weapon].empty
 	var low: bool = arsenal[state.weapon].low
-	var capacity: int = profile.get("max_ammo",0)
+	var pool: int = int(AmmoPools.pool_for(state.weapon)) if state.weapon > 0 else -1
+	var amount: int = int(state.ammo[pool]) if pool >= 0 and pool < state.ammo.size() else 0
+	var capacity: int = int(AmmoPools.capacity_for(state.weapon)) if state.weapon > 0 else 0
+	var ammo_label: String = str(AmmoPools.label_for(state.weapon)) if state.weapon > 0 else "AMMO-FREE"
+	var recovered_records: int = state.discoveries.size()
+	var discovery_text: String = ("RECORD RECOVERED" if discovery else "RECORD UNREAD")+" // %d/8" % recovered_records
+	if recovered_records > 0: discovery_text += "  ·  "+game.preferences.binding_text("records")+" READ"
 	return {"arsenal":arsenal,"seals":seals,"discovery":discovery,"progress":progress,"boss":boss,
 		"title":"%02d/08  %s" % [state.level_index+1,data.title],
-		"objective":objective,"seal_text":"  ".join(seal_text),
-		"discovery_text":("RECORD RECOVERED" if discovery else "RECORD UNREAD")+"  //  %d/8" % state.discoveries.size(),
+		"objective":objective,"seal_text":seal_state_text,"early_foundry":early_foundry,
+		"discovery_text":discovery_text,
 		"progress_text":"RECORDS %d/8" % state.discoveries.size(),
 		"health":state.health,"armor":state.armor,"weapon_name":profile.name,
-		"ammo":"TOOL" if state.weapon == 0 else "EMPTY" if empty else str(state.ammo[state.weapon]),
+		"ammo":"TOOL" if state.weapon == 0 else "EMPTY" if empty else "%d %s" % [amount,ammo_label],
 		"capacity":"CAP %d" % capacity if state.weapon > 0 and capacity > 0 else "RESERVE" if state.weapon > 0 else "AMMO-FREE",
 		"ammo_status":"EMPTY" if empty else "LOW" if low else "CYCLING" if game.player.cooldown > 0 else "READY",
+		"fire_mode_hint":"TAP 1 / HOLD 2" if state.weapon == 2 else "",
 		"prompt":prompt,"binding":game.preferences.binding_text("interact") if not prompt.is_empty() and interaction.get("kind","") != "key" else ""}
 
 func _font_color(label: Label, color: Color) -> void:
 	if label.get_theme_color("font_color") != color:
 		label.add_theme_color_override("font_color",color)
 
+func _font_size(label: Label, size: int) -> void:
+	if label.get_theme_font_size("font_size") != size:
+		label.add_theme_font_size_override("font_size",size)
+
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree(): return
 	view = draw_state()
 	var active: bool = not view.is_empty() and game.playing
 	for id in labels:
-		if id not in ["SupplyPrompt","InteractionPrompt","InteractionBinding","BossTitle","BossHealth","BossPhase","Transmission"]:
+		if id not in ["SupplyPrompt","InteractionPrompt","InteractionBinding","BossTitle","BossHealth","BossPhase","Transmission","RelayTimer","FireModeHint"]:
 			labels[id].visible = active
 	if not view.is_empty():
 		labels.LevelTitle.text = view.title
@@ -175,6 +211,7 @@ func _process(_delta: float) -> void:
 		labels.RecoveryProgress.text = view.progress_text
 		labels.Objective.text = view.objective
 		labels.SealState.text = view.seal_text
+		_font_size(labels.SealState,9 if view.get("early_foundry",false) else 10)
 		labels.BossTitle.text = view.boss.get("name","")
 		labels.BossHealth.text = "%d / %d" % [view.boss.hp,view.boss.max_hp] if not view.boss.is_empty() else ""
 		labels.BossPhase.text = "RUPTURE" if view.boss.get("phase",0) > 0 else "MANIFEST"
@@ -196,16 +233,25 @@ func _process(_delta: float) -> void:
 			_font_color(label,DANGER if slot.empty else AMBER if slot.selected or slot.low else IVORY if slot.owned else COPPER)
 		labels.InteractionPrompt.text = view.prompt
 		labels.InteractionBinding.text = view.binding
+		labels.FireModeHint.text = view.fire_mode_hint
 	labels.InteractionPrompt.visible = active and not view.get("prompt","").is_empty()
 	labels.InteractionBinding.visible = labels.InteractionPrompt.visible
+	labels.FireModeHint.visible = active and not view.get("fire_mode_hint","").is_empty()
 	var supply: Dictionary = game.supply_display() if game.has_method("supply_display") else {}
 	labels.SupplyPrompt.text = supply.get("text","")+" / "+supply.get("binding","") if not supply.is_empty() else ""
 	labels.SupplyPrompt.visible = active and not supply.is_empty()
 	for id in ["BossTitle","BossHealth","BossPhase"]: labels[id].visible = active and not view.get("boss",{}).is_empty()
+	var relay_seconds: float = 0.0
+	if active and game.state.level_index < 2 and is_instance_valid(game.player) and game.player.has_method("combat_relay_seconds"):
+		relay_seconds = float(game.player.call("combat_relay_seconds"))
+	labels.RelayTimer.visible = active and not get_tree().paused and is_finite(relay_seconds) and relay_seconds > 0.0
 	message_label.text = game.message if game.message_time > 0 else ""
-	message_label.visible = not message_label.text.is_empty()
-	message_label.position = Vector2(16,100 if not view.get("boss",{}).is_empty() else 64) if active else Vector2(16,324)
-	message_label.size = Vector2(608,68) if active else Vector2(608,36)
+	var menu_node = game.get("menu")
+	var record_reader: bool = menu_node is Node and bool(menu_node.get_meta("record_reader",false))
+	message_label.visible = not message_label.text.is_empty() and (active or not record_reader)
+	var message_y: float = 100 if not view.get("boss",{}).is_empty() else 64
+	message_label.position = Vector2(16,message_y) if active else Vector2(16,324)
+	message_label.size = Vector2(442 if active and survey.visible else 608,68) if active else Vector2(608,36)
 	var world_view := game.level != null and game.player != null
 	if world_view:
 		# The weapon, aim marker and combat overlays can change every render.
@@ -300,6 +346,9 @@ func _draw() -> void:
 		_instrument_art()
 		if game.playing:
 			draw_line(Vector2(348,28),Vector2(628,28),COPPER.darkened(0.3),1)
+			if not view.get("fire_mode_hint","").is_empty():
+				draw_rect(Rect2(352,299,128,16),Color(INK,0.86))
+				draw_line(Vector2(352,299),Vector2(480,299),COPPER,1)
 			if not view.boss.is_empty(): _restraint_instrument()
 			if not view.prompt.is_empty():
 				draw_rect(Rect2(124,246,392,38),Color(0.025,0.022,0.029,0.85))

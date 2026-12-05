@@ -36,8 +36,9 @@ func _initialize() -> void:
 		var a: Dictionary = document if name == "current" else document[name]
 		var b: Dictionary = result if name == "current" else result[name]
 		expect(absf(b.actors[0].position[1]-(required_support+.03))<.00001,"INTENDED RED: exact bot guardian retains 0.03 capsule support clearance: "+name)
+		expect(b.ammo == [0,41,3,0,5,6],"Preserve the total reserve when legacy rivet slots merge: "+name)
 		for field in a:
-			if field not in ["actors","position","checkpoint","level_start","version"]: expect(a[field]==b[field],"Preserve resource "+field)
+			if field not in ["ammo","actors","position","checkpoint","level_start","version"]: expect(a[field]==b[field],"Preserve resource "+field)
 		var aa: Dictionary = a.actors[0]
 		var bb: Dictionary = b.actors[0]
 		expect(aa.id==bb.id and aa.hp==bb.hp and aa.yaw==bb.yaw and aa.alerted==bb.alerted and aa.position[0]==bb.position[0] and aa.position[2]==bb.position[2],"Actor identity/state/XZ unchanged")

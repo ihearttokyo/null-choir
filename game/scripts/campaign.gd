@@ -6,8 +6,10 @@ const CURRENT_VERSION = 3
 const SAVE_PATH = "user://campaign.json"
 const Layout = preload("res://scripts/level_data.gd")
 const Enemy = preload("res://scripts/enemy.gd")
+const SealGuardians = preload("res://scripts/seal_guardians.gd")
 const EarnedSupplies = preload("res://scripts/earned_supplies.gd")
 const IntakeMachinery = preload("res://scripts/intake_machinery.gd")
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
 # These six existing actors acquire a NEW exit condition in this release. The
 # Nursery Warden and Choir Avatar were already mandatory and are never waived.
 const LEGACY_NEW_EXIT_WARDENS = {
@@ -211,6 +213,9 @@ func from_dict(data: Dictionary) -> bool:
 	saved_start = data.level_start
 	var snapshots = [data,saved_checkpoint,saved_start]
 	for snapshot in snapshots:
+		# Slot 3 used to be a separate Sawtooth reserve. Fold it into the shared
+		# slot-1 pool once; zeroing the old slot makes repeated loads idempotent.
+		snapshot["ammo"] = AmmoPools.canonical_reserves(snapshot.ammo)
 		if not snapshot.has("shot_sequence"): snapshot["shot_sequence"] = [0,0,0,0,0,0]
 		if not snapshot.has("repeater_heat"): snapshot["repeater_heat"] = 0.0
 		if schema <= TERRAIN_VERSION: snapshot["intake_machinery"] = IntakeMachinery.fresh()
@@ -318,6 +323,7 @@ func _normalized_resources(data: Dictionary) -> Dictionary:
 		result[field] = int(result[field])
 	for field in ["ammo", "owned_weapons", "shot_sequence"]:
 		result[field] = result[field].map(func(value): return int(value))
+	result["ammo"] = AmmoPools.canonical_reserves(result.ammo)
 	if result.has("actors"):
 		for actor in result.actors:
 			actor.hp = int(actor.hp)
@@ -396,7 +402,8 @@ func _valid_actor_resources(data: Dictionary, layout, mode: int, allow_missing_a
 			if not record.has(field): return false
 		if not record.id is String or not specs.has(record.id) or living.has(record.id) or record.id in data.removed: return false
 		var spec: Dictionary = specs[record.id]
-		if not _integer(record.hp,1,Enemy.health_cap(spec.kind,mode,float(spec.get("seal_guardian",spec.get("door_warden",{})).get("health_multiplier",1.0)))) or not record.alerted is bool: return false
+		var health_profile: Dictionary = SealGuardians.profile(spec)
+		if not _integer(record.hp,1,Enemy.health_cap(spec.kind,mode,float(health_profile.get("health_multiplier",1.0)),SealGuardians.health_role(spec))) or not record.alerted is bool: return false
 		if not spec.encounter.is_empty() and not "encounter:"+spec.encounter in data.removed and record.alerted: return false
 		if not _valid_actor_pose(record,spec,layout): return false
 		living[record.id] = true

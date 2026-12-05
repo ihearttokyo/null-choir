@@ -16,7 +16,11 @@ const ExportAudio = preload("res://audio/export_audio_check.gd")
 const Effects = preload("res://audio/effects.gd")
 const Preferences = preload("res://scripts/preferences.gd")
 const AmmoVisuals = preload("res://scripts/ammo_visuals.gd")
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
+const PressureFixtures = preload("res://scripts/pressure_fixtures.gd")
 const SpriteHitQuery = preload("res://scripts/sprite_hit_query.gd")
+const PLAYER_SHOT_CUES := ["tool","rivet","scatter","sawtooth","marrow_report","choir_report"]
+const PLAYER_SHOT_RADII := [7.0,24.0,34.0,29.0,42.0,18.0]
 var state = Campaign.new()
 var earned_runtime = EarnedRuntime.new()
 var earned_recovery_only: bool = false
@@ -30,6 +34,7 @@ var settings: Dictionary = preferences.values
 var progress_path: String = Campaign.SAVE_PATH
 var settings_path: String = "user://preferences.json"
 var level: Node3D
+var pressure_fixtures: Node3D
 var player: CharacterBody3D
 var music: Node
 var effects: Node
@@ -265,6 +270,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if playing and Input.is_action_just_pressed_by_event("survey",event):
 		hud.survey.toggle()
 		get_viewport().set_input_as_handled()
+		return
+	if playing and Input.is_action_just_pressed_by_event("records",event):
+		_show_recent_record()
+		get_viewport().set_input_as_handled()
+		return
 	if Input.is_action_just_pressed_by_event("pause",event) and level != null:
 		if playing or placement_pending: pause_game()
 		elif state.health > 0: resume_game()
@@ -375,6 +385,9 @@ func start_level() -> void:
 		actor.configure(self,specs[record.id])
 		if state.actors != null: actor.restore_snapshot(record)
 		enemies.append(actor)
+	pressure_fixtures = PressureFixtures.new()
+	level.add_child(pressure_fixtures)
+	pressure_fixtures.configure(self)
 	SealGuardians.refresh_markers(self,true)
 	reset_supply_sweep()
 	earned_runtime.refresh(self)
@@ -390,8 +403,10 @@ func start_level() -> void:
 	hit_flash = 0
 	message = ("ELLIS MARR / RECOVERY TECHNICIAN\n" if state.level_index == 0 else "")+level.layout.data.mission
 	message_time = 7
+	if fresh_entry and state.level_index == 0:
+		notify("MARA / EMERGENCY CHANNEL\nI'm heading for the lift. Get both seals and open the gate. I'll meet you on the other side.",10)
 	if fresh_entry and state.level_index == 1:
-		notify("MARA / RADIO\nI made it to the lift. Someone on the radio just used your voice to order the Foundry to unseal its machine.",12)
+		notify("MARA / RADIO\nI'm in the lift. The voice using your name ordered an unseal. Silence either feed first: Furnace left, Crucible right. Taking its seal wakes that return passage.",12)
 	if state.health <= 0:
 		show_recovery()
 		return
@@ -534,7 +549,8 @@ func _repair_loaded_position() -> bool:
 	return true
 
 func _process(delta: float) -> void:
-	message_time = maxf(0,message_time-delta)
+	if not is_instance_valid(menu) or playing or not menu.get_meta("record_reader",false):
+		message_time = maxf(0,message_time-delta)
 	damage_flash = maxf(0,damage_flash-delta)
 	hit_flash = maxf(0,hit_flash-delta)
 	if playing and player != null:
@@ -565,6 +581,7 @@ func update_passive_triggers(observer: CharacterBody3D) -> void:
 	_passive_scan_tick = Engine.get_physics_frames()
 	earned_runtime.tick(self,observer)
 	if not _passive_scan_current(observer,scene): return
+	if is_instance_valid(pressure_fixtures): pressure_fixtures.cross_floor(observer)
 	for spec in scene.layout.data.pickups:
 		if not _passive_scan_current(observer,scene): return
 		if not spec.id in state.removed and observer.position.distance_to(scene.layout.world_position(spec.cell)) < 1.4 and _passive_trigger_visible(spec):
@@ -675,6 +692,11 @@ func collect_key(id: String) -> void:
 			if not SealGuardians.available(state,spec): return
 			for guardian in spec.get("requires_defeated",[]):
 				if not guardian in state.removed: return
+			var first_foundry_seal: bool = (
+				level.layout.data.id == "foundry"
+				and not ("blood" in state.keys or "ivory" in state.keys)
+				and spec.key in ["blood","ivory"]
+			)
 			if not spec.key in state.keys: state.keys.append(spec.key)
 			state.removed.append(id)
 			if spec.has("seal_bearer"):
@@ -683,24 +705,33 @@ func collect_key(id: String) -> void:
 			level.refresh_machine_lights()
 			level.refresh_gate_presentations()
 			if effects != null: effects.play("seal_release",-6)
-			notify(spec.text)
+			if first_foundry_seal:
+				var return_group := "foundry_furnace_return" if spec.key == "blood" else "foundry_crucible_return"
+				activate_encounter(return_group)
+				notify("BLOOD SEAL / FURNACE RETURN IS LIVE\nThe Crucible still holds the Ivory seal." if spec.key == "blood" else "IVORY SEAL / CRUCIBLE RETURN IS LIVE\nThe Furnace still holds the Blood seal.",7)
+			else:
+				notify(spec.text)
 			return
 
 func collect_pickup(id: String) -> void:
 	if id in state.removed: return
 	for spec in level.layout.data.pickups:
 		if spec.id != id: continue
+		var refill := ""
 		match spec.kind:
 			"weapon", "ammo":
-				var weapon = int(spec.weapon)
-				var capacity = Player.WEAPONS[weapon].max_ammo
+				var weapon := int(spec.weapon)
+				var slot := AmmoPools.pool_for(weapon)
+				var capacity := AmmoPools.capacity_for(weapon)
 				var acquired = spec.kind == "weapon" and not weapon in state.owned_weapons
-				if not acquired and state.ammo[weapon] >= capacity: return
+				if not acquired and state.ammo[slot] >= capacity: return
 				if acquired:
 					state.owned_weapons.append(weapon)
 					state.weapon = weapon
-				if state.ammo[weapon] < capacity:
-					state.ammo[weapon] = mini(capacity,state.ammo[weapon]+spec.amount)
+				var transfer := mini(int(spec.amount),maxi(0,capacity-int(state.ammo[slot])))
+				state.ammo[slot] += transfer
+				if transfer > 0: refill = "+%d %s" % [transfer,AmmoPools.label_for(weapon)]
+				if acquired: refill = Player.WEAPONS[weapon].name+("\n"+refill if not refill.is_empty() else "")
 			"health":
 				if state.health >= 100: return
 				state.health = mini(100,state.health+spec.amount)
@@ -709,7 +740,7 @@ func collect_pickup(id: String) -> void:
 				state.armor = mini(200,state.armor+spec.amount)
 		state.removed.append(id)
 		level.remove_marker(id)
-		notify("RECOVERED "+(Player.WEAPONS[int(spec.weapon)].name if spec.kind == "weapon" else spec.kind.to_upper()))
+		notify(refill if not refill.is_empty() else "RECOVERED "+spec.kind.to_upper())
 		return
 
 func unlock_door(id: String) -> bool:
@@ -742,6 +773,9 @@ func nearest_interaction() -> Dictionary:
 		distance = d
 	var machine: Dictionary = _nearest_intake_machine_interaction(distance)
 	if not machine.is_empty(): return machine
+	if is_instance_valid(pressure_fixtures):
+		var fixture: Dictionary = pressure_fixtures.interaction(distance)
+		if not fixture.is_empty(): return fixture
 	return nearest
 
 func _nearest_intake_machine_interaction(max_distance: float = 4.5) -> Dictionary:
@@ -808,6 +842,9 @@ func interact() -> void:
 	if spec.get("kind","") == "intake_machine":
 		_operate_intake_machine(str(spec.machine_id))
 		return
+	if spec.get("kind","") == "pressure_fixture":
+		if is_instance_valid(pressure_fixtures): pressure_fixtures.operate(str(spec.id))
+		return
 	if spec.has("size"):
 		unlock_door(spec.id)
 		return
@@ -817,7 +854,10 @@ func interact() -> void:
 			state.discover(state.level_index)
 			state.removed.append(spec.id)
 			level.remove_marker(spec.id)
-			notify(spec.text,12)
+			var binding := preferences.binding_text("records")
+			notify("RECORD COPIED: "+Narrative.RECORDS[state.level_index].title+"\nRead it: "+binding,8)
+			if is_instance_valid(pressure_fixtures):
+				pressure_fixtures.record_copied(level.layout.world_position(spec.cell),binding)
 		"exit":
 			if not _has_keys(spec.get("requires",[])): return
 			for id in spec.get("requires_defeated",[]):
@@ -927,6 +967,7 @@ func show_title() -> void:
 	playing = false
 	placement_pending = false
 	_scene_level_index = -1
+	pressure_fixtures = null
 	if level != null:
 		level.queue_free()
 		level = null
@@ -1055,7 +1096,24 @@ func show_records(back: Callable) -> void:
 	for index in state.discoveries:
 		_button(Narrative.RECORDS[index].title,func(): show_record(index,back))
 	if state.discoveries.is_empty():
-		_record_body("No records recovered. Examine optional discoveries in the cathedral to preserve their accounts here.")
+		_record_body("No records recovered. Copy one in the field and it will be here.")
+
+func _show_recent_record() -> void:
+	if not playing or placement_pending or state.health <= 0: return
+	if state.discoveries.is_empty():
+		notify("No records yet.",3)
+		return
+	var index: int = int(state.discoveries.back())
+	if state.level_index in state.discoveries: index = state.level_index
+	if index < 0 or index >= Narrative.RECORDS.size(): return
+	pause_game()
+	if earned_recovery_only: return
+	_show_menu(Narrative.RECORDS[index].title,[["Back to the game",resume_game],["All records",func(): show_records(resume_game)]])
+	menu.set_meta("record_reader",true)
+	menu_scroll.position = Vector2(68,40)
+	menu_scroll.size = Vector2(504,280)
+	menu.get_child(0).add_theme_font_size_override("font_size",24)
+	_record_body(Narrative.RECORDS[index].body)
 
 func show_record(index: int, back: Callable) -> void:
 	if playing or placement_pending or not index in state.discoveries: return
@@ -1107,11 +1165,28 @@ func _show_descent_intermission() -> void:
 		illustration_toggle.add_theme_font_size_override("font_size", 12)
 		illustration_toggle.pressed.connect(_toggle_restored_illustration.bind(illustration_toggle, cleared_index))
 		menu.add_child(illustration_toggle)
-	var dispatch := "Depth %02d restored.\nFollow the gold route.\nYOU ARE HERE marks your next descent.\n\nWorld illustration, not a floor plan." % state.level_index
-	if state.level_index == 1:
-		dispatch = "MARA / EMERGENCY CHANNEL\nI worked my leg loose. Once you opened the gate, I made it to the service lift. I’m in the lift now.\n\nSomeone on the radio used your voice to order the Foundry crew to unseal its machine. The call came from below us. Get to the Foundry before they open it."
+	var dispatch := _descent_dispatch(state.level_index)
 	_record_body(dispatch)
 	menu.get_child(menu.get_child_count()-1).custom_minimum_size.y = 96
+
+func _descent_dispatch(next_depth: int) -> String:
+	# Short playable handoffs; the records still own the revelations and ending.
+	match next_depth:
+		1:
+			return "MARA / EMERGENCY CHANNEL\nI worked my leg loose. Once you opened the gate, I made it to the service lift. I’m in the lift now.\n\nSomeone on the radio used your voice to order the Foundry crew to unseal its machine. The call came from below us. Get to the Foundry before they open it."
+		2:
+			return "MARA / RADIO\nThe false call came up the air line. Follow it into the Processional. If you find the original breath part, keep it. Don't answer the return signal."
+		3:
+			return "ELLIS / FIELD LOG\nThe signal repeats even when I don't speak. The Reliquary indexes every channel. I need to know who's on the other end before I answer."
+		4:
+			return "MARA / RADIO\nThe same order is going to the Nursery. Their graphs may show what these repairs are doing. Take a copy if you see one."
+		5:
+			return "ELLIS / FIELD LOG\nThe carrier route begins in the Ossuary. Follow it. I want an original load tag, not another amended order."
+		6:
+			return "MARA / RADIO\nI found the Inversion bay on the lift diagram. If the channel gives you coordinates, compare them with the markings on the clamps."
+		7:
+			return "ELLIS / FIELD LOG\nThe line ends at the Heart. Find the first restraint log if it's still here. I want to read what they were trying to hold, in their own words."
+	return ""
 
 func _toggle_restored_illustration(button: Button, cleared_index: int) -> void:
 	# The next level is CURRENT, not earned: only the last CLEARED row may open.
@@ -1191,7 +1266,7 @@ func show_settings() -> void:
 	menu.get_child(1).grab_focus()
 
 func _control_text(action: String) -> String:
-	return action.replace("_"," ").capitalize()+": "+preferences.binding_text(action)
+	return ("Minimap" if action == "survey" else action.replace("_"," ").capitalize())+": "+preferences.binding_text(action)
 
 func show_controls() -> void:
 	_show_menu("CONTROLS",[])
@@ -1229,6 +1304,7 @@ func _show_menu(title: String, actions: Array) -> void:
 	menu_scroll.position = Vector2(150,45)
 	menu_scroll.size = Vector2(340,275)
 	menu.set_meta("descent_intermission", false)
+	menu.set_meta("record_reader",false)
 	menu.set_meta("chapter_intro",-1)
 	menu_scroll.scroll_vertical = 0
 	menu_scroll.show()
@@ -1259,13 +1335,15 @@ func notify(text: String, duration: float = 3) -> void:
 	message_time = duration
 
 func shot(weapon: int) -> void:
-	if effects != null: effects.play(["tool","rivet","scatter","rivet","scatter","caster_charge"][clampi(weapon,0,5)])
+	var index := clampi(weapon,0,5)
+	if effects != null: effects.play(PLAYER_SHOT_CUES[index])
 	if weapon in [1,2,3]:
 		var visuals = ammo_visuals()
 		if visuals != null and is_instance_valid(player): visuals.casing(player,weapon,player.last_shot_sequence(weapon))
+	if not is_instance_valid(player): return
 	for actor in enemies:
-		if is_instance_valid(actor) and actor._current_map() and actor.hp > 0 and actor.active and actor.position.distance_to(player.position) < 34:
-			actor.alerted = true
+		if is_instance_valid(actor) and actor.has_method("hear_player_shot"):
+			actor.hear_player_shot(player.global_position,PLAYER_SHOT_RADII[index])
 
 func hit_feedback() -> void:
 	if effects != null and hit_flash <= 0: effects.play("flesh")
@@ -1474,15 +1552,12 @@ func _export_earned_checks() -> Dictionary:
 	var grants: Dictionary = supply.grant_map(content)
 	for drop in state.earned_supply.loot_drops:
 		var grant: Dictionary = grants[drop.grant_id]
-		var label: String = "ARMOR" if grant.kind=="armor" else Player.WEAPONS[int(grant.weapon)].name
+		var label := "ARMOR"
+		if grant.kind != "armor":
+			label = AmmoPools.label_for(int(grant.weapon))
+		var text: String = Player.WEAPONS[int(grant.weapon)].name if grant.kind == "unlock" else label+" x"+str(drop.remaining)
 		expected[drop.grant_id]={"parent":level,"point":Vector3(drop.position[0],drop.position[1],drop.position[2]),
-			"text":label+(" UNLOCK" if grant.kind=="unlock" else " x"+str(drop.remaining)),"reservoir":false,"available":true}
-	for grant in grants.values():
-		if grant.id in state.earned_supply.loot_claimed or expected.has("carrier:"+grant.carrier): continue
-		for actor in enemies:
-			if not is_instance_valid(actor) or actor.id!=grant.carrier or actor.hp<=0 or not actor._current_map(): continue
-			var label: String = "CARRIED RESONATOR" if actor.kind=="caster" else "RITUAL CACHE" if actor.kind=="summoner" else "CARRIED EQUIPMENT"
-			expected["carrier:"+actor.id]={"parent":actor,"point":Vector3(.4,1.0,.15),"text":label,"reservoir":false,"available":true}
+			"text":text,"reservoir":false,"available":true}
 	var actual: Dictionary = earned_runtime._markers
 	checks["earned_marker_count"]=actual.size()==expected.size() and actual.keys().all(func(id): return expected.has(id)) and expected.keys().all(func(id): return actual.has(id))
 	var seen: Array = []
@@ -1664,14 +1739,15 @@ func _verify_registered_weapon(weapon: int, checks: Dictionary, key: String) -> 
 	reset_supply_sweep()
 	await _verify_passive_tick()
 	_process(0)
-	var expected_ammo: int = mini(Player.WEAPONS[weapon].max_ammo,int(old_ammo[weapon])+quantity)
+	var slot := AmmoPools.pool_for(weapon)
+	var expected_ammo: int = mini(AmmoPools.capacity_for(weapon),int(old_ammo[slot])+quantity)
 	var remainder: int = 0
 	var grants: Dictionary = supply.grant_map(content)
 	for row in state.earned_supply.loot_drops:
 		var grant: Dictionary = grants[row.grant_id]
 		if grant.carrier==carrier.id and grant.kind=="ammo" and int(grant.weapon)==weapon: remainder+=int(row.remaining)
-	checks[key+"_pickup"]=weapon in state.owned_weapons and state.weapon==weapon and unlock.id in state.earned_supply.loot_claimed and state.ammo[weapon]==expected_ammo
-	checks[key+"_finite_ammo_conservation"]=int(state.ammo[weapon])-int(old_ammo[weapon])+remainder==quantity
+	checks[key+"_pickup"]=weapon in state.owned_weapons and state.weapon==weapon and unlock.id in state.earned_supply.loot_claimed and state.ammo[slot]==expected_ammo
+	checks[key+"_finite_ammo_conservation"]=int(state.ammo[slot])-int(old_ammo[slot])+remainder==quantity
 	checks[key+"_retired_floor_not_claimed"]=not unlock.legacy_alias in state.removed
 	checks[key+"_typed_snapshot"]=_capture_actor_state() and Campaign.new().from_dict(state.to_dict())
 	var owned_checks: Dictionary = _export_earned_checks()
@@ -2000,9 +2076,10 @@ func _verify_export() -> void:
 				push_error("Export workflow failed: registered carrier "+asset_id)
 				get_tree().quit(1)
 				return
-			var before: int = int(state.ammo[weapon])
+			var slot := AmmoPools.pool_for(weapon)
+			var before: int = int(state.ammo[slot])
 			player.camera.rotation.x = 0.6
-			checks[asset_id+"_fire"] = await _verify_fire_tick() and state.ammo[weapon] == before-1 and player.cooldown > 0 and player.shot_flash > 0
+			checks[asset_id+"_fire"] = await _verify_fire_tick() and state.ammo[slot] == before-1 and player.cooldown > 0 and player.shot_flash > 0
 			if weapon == 4:
 				checks["marrow_launcher_projectile"] = level.get_children().filter(func(node): return node.get_script() == Player.Projectile).size() == 1
 			acquired_late_weapons.append(weapon)

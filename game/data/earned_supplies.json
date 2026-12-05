@@ -825,9 +825,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            16,
-            16,
-            22
+            18,
+            18,
+            24
           ],
           "carrier": "processional_enemy_13",
           "carrier_role": "worker",
@@ -905,9 +905,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            14,
-            14,
-            19
+            16,
+            16,
+            21
           ],
           "carrier": "processional_enemy_08",
           "carrier_role": "worker",
@@ -925,9 +925,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            12,
-            12,
-            17
+            14,
+            14,
+            19
           ],
           "carrier": "processional_enemy_08",
           "carrier_role": "worker",
@@ -965,9 +965,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            16,
-            16,
-            22
+            18,
+            18,
+            24
           ],
           "carrier": "processional_enemy_15",
           "carrier_role": "worker",
@@ -1005,9 +1005,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            12,
-            12,
-            17
+            14,
+            14,
+            19
           ],
           "carrier": "processional_enemy_25",
           "carrier_role": "worker",
@@ -1403,9 +1403,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            16,
-            16,
-            22
+            18,
+            18,
+            24
           ],
           "carrier": "reliquary_enemy_06",
           "carrier_role": "worker",
@@ -1463,9 +1463,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "reliquary_enemy_05",
           "carrier_role": "worker",
@@ -1525,9 +1525,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "reliquary_enemy_18",
           "carrier_role": "worker",
@@ -1567,9 +1567,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "reliquary_enemy_13",
           "carrier_role": "worker",
@@ -1629,9 +1629,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "reliquary_enemy_21",
           "carrier_role": "worker",
@@ -1674,9 +1674,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            10,
-            10,
-            14
+            12,
+            12,
+            16
           ],
           "carrier": "reliquary_enemy_29",
           "carrier_role": "worker",
@@ -1737,9 +1737,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            10,
-            10,
-            14
+            12,
+            12,
+            16
           ],
           "carrier": "reliquary_enemy_05",
           "carrier_role": "worker",
@@ -2108,9 +2108,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            16,
-            16,
-            22
+            18,
+            18,
+            24
           ],
           "carrier": "nursery_enemy_14",
           "carrier_role": "worker",
@@ -2208,9 +2208,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "nursery_enemy_06",
           "carrier_role": "worker",
@@ -2250,9 +2250,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "nursery_enemy_18",
           "carrier_role": "worker",
@@ -2312,9 +2312,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "nursery_enemy_13",
           "carrier_role": "worker",
@@ -2354,9 +2354,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "nursery_enemy_21",
           "carrier_role": "worker",
@@ -2419,9 +2419,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            12,
-            12,
-            17
+            14,
+            14,
+            19
           ],
           "carrier": "nursery_enemy_26",
           "carrier_role": "worker",
@@ -2793,9 +2793,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            16,
-            16,
-            22
+            18,
+            18,
+            24
           ],
           "carrier": "ossuary_enemy_15",
           "carrier_role": "worker",
@@ -2873,9 +2873,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "ossuary_enemy_07",
           "carrier_role": "worker",
@@ -2935,9 +2935,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "ossuary_enemy_12",
           "carrier_role": "worker",
@@ -2997,9 +2997,9 @@
           "kind": "ammo",
           "weapon": 4,
           "quantities": [
-            8,
-            8,
-            11
+            11,
+            11,
+            14
           ],
           "carrier": "ossuary_enemy_07",
           "carrier_role": "worker",
@@ -3060,9 +3060,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            12,
-            12,
-            17
+            14,
+            14,
+            19
           ],
           "carrier": "ossuary_enemy_22",
           "carrier_role": "worker",
@@ -3103,9 +3103,9 @@
           "kind": "ammo",
           "weapon": 4,
           "quantities": [
-            8,
-            8,
-            11
+            11,
+            11,
+            14
           ],
           "carrier": "ossuary_enemy_07",
           "carrier_role": "worker",
@@ -3441,9 +3441,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            16,
-            16,
-            22
+            18,
+            18,
+            24
           ],
           "carrier": "inversion_enemy_16",
           "carrier_role": "worker",
@@ -3521,9 +3521,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "inversion_enemy_08",
           "carrier_role": "worker",
@@ -3583,9 +3583,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "inversion_enemy_13",
           "carrier_role": "worker",
@@ -3645,9 +3645,9 @@
           "kind": "ammo",
           "weapon": 5,
           "quantities": [
-            30,
-            30,
-            41
+            38,
+            38,
+            49
           ],
           "carrier": "inversion_enemy_08",
           "carrier_role": "worker",
@@ -3685,9 +3685,9 @@
           "kind": "ammo",
           "weapon": 4,
           "quantities": [
-            8,
-            8,
-            11
+            11,
+            11,
+            14
           ],
           "carrier": "inversion_enemy_08",
           "carrier_role": "worker",
@@ -3728,9 +3728,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            12,
-            12,
-            17
+            14,
+            14,
+            19
           ],
           "carrier": "inversion_enemy_28",
           "carrier_role": "worker",
@@ -3771,9 +3771,9 @@
           "kind": "ammo",
           "weapon": 5,
           "quantities": [
-            30,
-            30,
-            41
+            38,
+            38,
+            49
           ],
           "carrier": "inversion_enemy_05",
           "carrier_role": "caster",
@@ -4119,9 +4119,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            16,
-            16,
-            22
+            18,
+            18,
+            24
           ],
           "carrier": "heart_enemy_04",
           "carrier_role": "worker",
@@ -4199,9 +4199,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "heart_enemy_07",
           "carrier_role": "worker",
@@ -4261,9 +4261,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            8,
-            8,
-            11
+            10,
+            10,
+            13
           ],
           "carrier": "heart_enemy_18",
           "carrier_role": "worker",
@@ -4323,9 +4323,9 @@
           "kind": "ammo",
           "weapon": 4,
           "quantities": [
-            10,
-            10,
-            14
+            13,
+            13,
+            17
           ],
           "carrier": "heart_enemy_07",
           "carrier_role": "worker",
@@ -4343,9 +4343,9 @@
           "kind": "ammo",
           "weapon": 5,
           "quantities": [
-            45,
-            45,
-            61
+            53,
+            53,
+            69
           ],
           "carrier": "heart_enemy_05",
           "carrier_role": "caster",
@@ -4386,9 +4386,9 @@
           "kind": "ammo",
           "weapon": 2,
           "quantities": [
-            16,
-            16,
-            22
+            18,
+            18,
+            24
           ],
           "carrier": "heart_enemy_30",
           "carrier_role": "worker",
@@ -4452,9 +4452,9 @@
           "kind": "ammo",
           "weapon": 4,
           "quantities": [
-            8,
-            8,
-            11
+            11,
+            11,
+            14
           ],
           "carrier": "heart_enemy_30",
           "carrier_role": "worker",
@@ -4475,9 +4475,9 @@
           "kind": "ammo",
           "weapon": 5,
           "quantities": [
-            30,
-            30,
-            41
+            38,
+            38,
+            49
           ],
           "carrier": "heart_enemy_28",
           "carrier_role": "caster",

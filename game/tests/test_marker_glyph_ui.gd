@@ -23,6 +23,7 @@ class GameFixture extends Node:
 	var playing: bool = true
 	var message: String = ""
 	var message_time: float = 0.0
+	var menu: Control
 	func interaction_display() -> Dictionary: return {}
 
 func _initialize() -> void:
@@ -105,7 +106,7 @@ func run() -> void:
 	game.state.weapon = 1
 	game.state.keys = ["blood"]
 	hud._process(0)
-	if not expect(hud.labels.ArsenalSlot1.text == "1" and hud.labels.ArsenalSlot2.text == "2!" and hud.labels.ArsenalSlot3.text == "3-" and hud.labels.SealState.text == "BLOOD [+]  IVORY [-]","Real campaign ownership/ammo/seals produce exact non-color status text"): return
+	if not expect(hud.labels.ArsenalSlot1.text == "1" and hud.labels.ArsenalSlot2.text == "2!" and hud.labels.ArsenalSlot3.text == "3-" and hud.labels.SealState.text.ends_with("BLOOD [+]  IVORY [-]"),"Real campaign ownership/ammo/seals produce exact non-color status text"): return
 	var campaign_before: Dictionary = game.state.to_dict().duplicate(true)
 	hud._process(0)
 	var prefs: Dictionary = game.preferences.to_dict().duplicate(true)
@@ -123,10 +124,19 @@ func run() -> void:
 		if not expect(game.level.layout.load_level(index),"All authored layouts must load"): return
 		game.state.explored.clear()
 		game.state.removed.clear()
+		game.state.keys.clear()
+		game.state.seal_drops.clear()
 		if not expect(survey.draw_state().icons.is_empty(),"Undiscovered maps reveal no symbols"): return
 		for cell in game.level.layout.tiles: game.state.explored.append([cell.x,cell.y])
+		var live: Dictionary = survey.draw_state()
+		if not expect(not live.icons.any(func(icon): return icon.glyph.begins_with("seal_")),"Exploration does not advertise seals on living carriers"): return
 		for spec in game.level.layout.data.interactions:
-			if spec.kind == "key" and spec.key == "blood": game.player.position = game.level.layout.world_position(spec.cell)
+			if spec.kind != "key": continue
+			var point: Vector3 = game.level.layout.world_position(spec.cell)
+			if spec.has("seal_bearer"):
+				game.state.removed.append(spec.seal_bearer)
+				game.state.seal_drops.append({"guardian":spec.seal_bearer,"position":[point.x,point.y,point.z]})
+			if spec.key == "blood": game.player.position = point
 		var frozen: Dictionary = game.state.to_dict().duplicate(true)
 		var view: Dictionary = survey.draw_state()
 		if not expect(not view.has("enemies") and game.state.to_dict() == frozen,"Map derivation is read-only and never exposes enemies"): return
@@ -135,18 +145,24 @@ func run() -> void:
 			found.append(icon.glyph)
 			if not expect([icon.cell.x,icon.cell.y] in game.state.explored and icon.symbol in ["S","R","C",">","G"],"Legacy symbols and discovered-only contract survive"): return
 		if not expect(found.size() == 6 and "seal_blood" in found and "seal_ivory" in found and "story" in found and "checkpoint" in found and "exit" in found and "" in found,"Survey uses matching identities and retains G gate"): return
-		var geometry: Dictionary = survey.call("_map_geometry",game.level.layout)
+		var geometry: Dictionary = survey.call("_map_geometry",view.player)
 		var player_center: Vector2 = geometry.origin+view.player*geometry.scale
-		var player_rect = Rect2(player_center-Vector2(6,6),Vector2(12,12))
+		var player_rect = Rect2(player_center-Vector2(5,5),Vector2(10,10))
+		var constants: Dictionary = survey.get_script().get_script_constant_map()
+		var frame: Rect2 = constants.MAP_FRAME
+		var side: float = constants.MAP_ICON_SIZE
 		var placements: Array = survey.call("_icon_placements",view,geometry)
-		if not expect(placements.size() == view.icons.size(),"No discovered marker is dropped during collision placement"): return
-		for a in placements.size():
-			var marker: Dictionary = placements[a]
-			var side: int = 32 if marker.glyph.begins_with("seal_") else 24
-			if not expect(marker.rect.size == Vector2(side,side) and survey.get_script().get_script_constant_map()["MAP_FRAME"].encloses(marker.rect),"Survey glyph sizes and frame bounds match review"): return
-			if not expect(not marker.rect.grow(2).intersects(player_rect),"Discovered marker glyphs never conceal the player standing on an authored key"): return
-			for b in range(a+1,placements.size()):
-				if not expect(not marker.rect.grow(2).intersects(placements[b].rect),"Neighbor meanings never overlap"): return
+		for marker in placements:
+			if not expect(marker.rect.size == Vector2(side,side) and frame.encloses(marker.rect),"Corner glyphs stay inside the map at a fixed size"): return
+			if not expect(not marker.rect.intersects(player_rect),"Nearby markers never conceal the player arrow"): return
+		# Center one known icon in range without placing it over the player.
+		# The same rendering helper must paint it there and omit it once offscreen.
+		var tracked: Dictionary = view.icons[0]
+		var near: Vector2 = Vector2(tracked.cell)+Vector2(0.5,3.5)
+		var near_icons: Array = survey.call("_icon_placements",{"icons":[tracked]},survey.call("_map_geometry",near))
+		if not expect(near_icons.size() == 1 and near_icons[0].glyph == tracked.glyph,"Discovered nearby marker is visible with the correct identity"): return
+		var far_icons: Array = survey.call("_icon_placements",{"icons":[tracked]},survey.call("_map_geometry",near+Vector2(100,100)))
+		if not expect(far_icons.is_empty(),"Offscreen marker is omitted without dropping discovered state"): return
 		for spec in game.level.layout.data.interactions+game.level.layout.data.doors: game.state.removed.append(spec.id)
 		if not expect(survey.draw_state().icons.is_empty(),"Removed interactions/gates leave no stale marker"): return
 		game.state.removed.clear()

@@ -4,7 +4,7 @@ const WallClock = preload("res://tests/wall_clock_wait.gd")
 const MIGRATION_DEFAULTS = {
 	"run":[{"kind":"key","code":KEY_SHIFT,"shift":false,"alt":false,"ctrl":false,"meta":false},{"kind":"joy","code":JOY_BUTTON_LEFT_STICK}],
 	"use_asset":[{"kind":"key","code":KEY_SPACE,"shift":false,"alt":false,"ctrl":false,"meta":false},{"kind":"joy","code":JOY_BUTTON_X}],
-	"survey":[{"kind":"key","code":KEY_M,"shift":false,"alt":false,"ctrl":false,"meta":false},{"kind":"joy","code":JOY_BUTTON_BACK}]
+	"survey":[{"kind":"key","code":KEY_TAB,"shift":false,"alt":false,"ctrl":false,"meta":false},{"kind":"joy","code":JOY_BUTTON_BACK}]
 }
 
 func _initialize() -> void:
@@ -113,11 +113,14 @@ func run() -> void:
 	prefs.apply_bindings()
 	if not expect(InputMap.action_get_events("interact").size() == 2,"Repeated apply adds no duplicates"): return
 	var frozen = prefs.to_dict()
-	if not expect(frozen.version == 4 and frozen.bindings.run.size() == 2,"Run action is remappable in both device families"): return
-	for version in [1,2,3]:
+	if not expect(frozen.version == 5 and frozen.bindings.run.size() == 2,"Run action is remappable in both device families"): return
+	for version in [1,2,3,4]:
 		var legacy = frozen.duplicate(true)
 		legacy.version = version
-		for action in prefs.V4_ADDITIONS: legacy.bindings.erase(action)
+		var absent: Array = prefs.V5_ADDITIONS if version == 4 else prefs.V4_ADDITIONS+prefs.V5_ADDITIONS
+		for action in absent: legacy.bindings.erase(action)
+		legacy.bindings.survey[0].code = KEY_M
+		legacy.bindings.weapon_next[0].code = KEY_TAB
 		if version <= 2: legacy.values.erase("sound_test_reduced_motion")
 		if version == 1: legacy.values.erase("reduced_damage_flashes")
 		for missing_survey in ([false,true] if version == 1 else [false]):
@@ -126,22 +129,37 @@ func run() -> void:
 			# Missing historical actions gain native integer defaults, unlike the
 			# FLOAT codes in the JSON-loaded snapshot. All existing values stay exact.
 			var expected = frozen.duplicate(true)
-			for action in prefs.V4_ADDITIONS: expected.bindings[action] = MIGRATION_DEFAULTS[action].duplicate(true)
+			var defaults: Dictionary = Prefs.default_bindings()
+			expected.bindings.records = defaults.records.duplicate(true)
+			expected.bindings.survey[0] = defaults.survey[0].duplicate()
+			expected.bindings.weapon_next[0] = defaults.weapon_next[0].duplicate()
+			for action in prefs.V4_ADDITIONS:
+				if version < 4: expected.bindings[action] = MIGRATION_DEFAULTS[action].duplicate(true)
 			if missing_survey: expected.bindings.survey = MIGRATION_DEFAULTS.survey.duplicate(true)
 			if not expect(prefs.from_dict(historical) and prefs.bindings.move_forward == frozen.bindings.move_forward and prefs.bindings.interact == frozen.bindings.interact,"Preserve old custom actions during run migration v"+str(version)): return
 			if prefs.to_dict() != expected:
 				print("PREF_MIGRATION_DIFF version=",version," missing_survey=",missing_survey," actual=",JSON.stringify(prefs.to_dict())," expected=",JSON.stringify(expected))
-			if not expect(prefs.to_dict() == expected,"Migration adds only exact defaults and preserves current options"): return
+			if not expect(prefs.to_dict() == expected,"Migration adds J, moves shipped Tab/M defaults and preserves custom options"): return
 		var before_invalid = prefs.to_dict()
-		for action in prefs.V4_ADDITIONS:
+		for action in absent:
 			var injected = legacy.duplicate(true)
 			injected.bindings[action] = frozen.bindings[action].duplicate(true)
 			if not expect(not prefs.from_dict(injected) and prefs.to_dict() == before_invalid,"Reject forged modern action in old envelope "+action): return
 	frozen = prefs.to_dict() # Freeze the actual committed image for atomic-refusal checks.
-	for action in prefs.V4_ADDITIONS:
+	for action in prefs.V4_ADDITIONS+prefs.V5_ADDITIONS:
 		var missing_action = frozen.duplicate(true)
 		missing_action.bindings.erase(action)
 		if not expect(not prefs.from_dict(missing_action) and prefs.to_dict() == frozen,"Modern envelope cannot silently migrate missing "+action): return
+	var occupied = frozen.duplicate(true)
+	occupied.version = 4
+	occupied.bindings.erase("records")
+	occupied.bindings.survey[0].code = KEY_M
+	occupied.bindings.weapon_next[0].code = KEY_TAB
+	occupied.bindings.interact = [Prefs._key(KEY_J)]
+	occupied.bindings.weapon_1 = [Prefs._key(KEY_R)]
+	if not expect(prefs.from_dict(occupied),"Legacy custom J and R migrate"): return
+	if not expect(prefs.bindings.interact == occupied.bindings.interact and prefs.bindings.weapon_1 == occupied.bindings.weapon_1 and prefs.bindings.records[0].code != KEY_J and prefs.bindings.weapon_next[0].code != KEY_R,"New actions do not shadow existing J and R controls"): return
+	if not expect(prefs.from_dict(frozen),"Restore modern fixture before strict malformed input checks"): return
 	for mutation in ["volume","nonfinite","version","fraction","object","unknown"]:
 		var invalid = frozen.duplicate(true)
 		match mutation:

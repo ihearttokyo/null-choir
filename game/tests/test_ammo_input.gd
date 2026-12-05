@@ -59,30 +59,38 @@ func check_input() -> bool:
 	Input.action_release("weapon_4")
 	game.state.new_campaign(1)
 	game.state.owned_weapons = [0,1,3]
-	game.state.ammo = [0,90,0,1,0,0]
+	game.state.ammo = [0,2,0,0,0,0]
 	game.state.weapon = 1
 	game.level = arena()
 	game.player = player_in(game.level,Vector3(0,0.04,0))
 	game.playing = true
 	for tick in range(12): await physics_frame
-	if not expect(game.player.is_on_floor() and game.state.ammo == [0,90,0,1,0,0] and game.shots.is_empty(),"SETUP: real capsule settles on native ground without firing"): return false
+	if not expect(game.player.is_on_floor() and game.state.ammo == [0,2,0,0,0,0] and game.shots.is_empty(),"SETUP: real capsule settles on native ground without firing"): return false
 	Input.action_press("fire")
 	if not await wait_shots(1,4): return false
-	if not expect(game.shots[0].weapon == 1 and game.shots[0].selected == 1 and game.shots[0].ammo == [0,89,0,1,0,0],"Held fire first spends exactly one pistol round"): return false
+	if not expect(game.shots[0].weapon == 1 and game.shots[0].selected == 1 and game.shots[0].ammo == [0,1,0,0,0,0],"Pistol spends one round from the shared rivet pool"): return false
 	Input.action_press("weapon_4")
 	if not await wait_shots(2,4): return false
 	Input.action_release("weapon_4")
 	var repeater: Dictionary = game.shots[1]
-	if not expect(repeater.weapon == 3 and repeater.selected == 3 and repeater.ammo == [0,89,0,0,0,0] and repeater.cooldowns[1] > 0,"Mapped selection fires one repeater round while pistol is still cooling"): return false
+	if not expect(repeater.weapon == 3 and repeater.selected == 3 and repeater.ammo == [0,0,0,0,0,0] and repeater.cooldowns[1] > 0,"Mapped repeater selection spends the remaining shared round while pistol is still cooling"): return false
 	for tick in range(3):
 		await physics_frame
-		if game.state.weapon == 1: break
-	if not expect(game.state.weapon == 1 and game.shots.size() == 2 and game.dry_events.size() == 1 and game.dry_events[0].weapon == 3 and game.dry_events[0].tick > repeater.tick,"Dry fallback selects pistol without a shot in the refused tick"): return false
-	if not await wait_shots(5,45): return false
+		if game.state.weapon == 0: break
+	if not expect(game.state.weapon == 0 and game.shots.size() == 2 and game.dry_events.size() == 1 and game.dry_events[0].weapon == 3 and game.dry_events[0].tick > repeater.tick,"Empty shared reserve falls back to the free tool without a shot in the refused tick"): return false
+	Input.action_release("fire")
+	await physics_frame
+	if not expect(game.shots.size() == 2,"Released dry attempt cannot turn into a free-tool swing"): return false
+	for tick in range(18): await physics_frame # Let the earlier pistol shot recover before measuring its next cadence.
+	game.state.weapon = 1
+	game.state.ammo = [0,90,0,0,0,0]
+	game.shots.clear()
+	Input.action_press("fire")
+	if not await wait_shots(4,45): return false
 	var pistol_ticks: Array = []
 	for shot in game.shots:
 		if shot.weapon == 1: pistol_ticks.append(shot.tick)
-	if not expect(game.shots.size() == 5 and pistol_ticks.size() == 4 and game.state.ammo == [0,86,0,0,0,0],"Continuous held fire spends four pistol rounds and only one repeater round"): return false
+	if not expect(game.shots.size() == 4 and pistol_ticks.size() == 4 and game.state.ammo == [0,86,0,0,0,0],"Continuous held fire spends four rounds from the shared rivet pool"): return false
 	var interval_ticks: int = int(ceil(game.Player.WEAPONS[1].interval*60.0))
 	for index in range(1,pistol_ticks.size()):
 		var elapsed: int = pistol_ticks[index]-pistol_ticks[index-1]
@@ -96,18 +104,18 @@ func check_input() -> bool:
 		if not expect(frozen_cooldowns[index] >= pre_pause_cooldowns[index],"Ending held repeat for pause never shortens recovery"): return false
 	if not expect(not game.player.can_process() and frozen_cooldowns[1] > 0,"Actual SceneTree pause suspends the cooling production Player"): return false
 	for tick in range(24): await physics_frame
-	if not expect(game.shots.size() == 5 and game.state.ammo == frozen_ammo and game.player.weapon_cooldowns == frozen_cooldowns,"Held fire cannot spend ammo or advance any cooldown while paused"): return false
+	if not expect(game.shots.size() == 4 and game.state.ammo == frozen_ammo and game.player.weapon_cooldowns == frozen_cooldowns,"Held fire cannot spend ammo or advance any cooldown while paused"): return false
 	var paused_ticks: int = Engine.get_physics_frames()-pause_tick
 	game.resume_game()
 	if not expect(game.player.weapon_cooldowns == frozen_cooldowns,"Resume preserves every retained recovery deadline"): return false
 	for tick in range(20): await physics_frame
-	if not expect(game.shots.size() == 5 and game.state.ammo == frozen_ammo,"Production Resume rejects still-held fire without spending ammunition"): return false
+	if not expect(game.shots.size() == 4 and game.state.ammo == frozen_ammo,"Production Resume rejects still-held fire without spending ammunition"): return false
 	Input.action_release("fire")
 	await physics_frame
 	Input.action_press("fire")
-	if not await wait_shots(6,4): return false
-	var active_gap: int = game.shots[5].tick-game.shots[4].tick-paused_ticks
-	if not expect(game.shots.size() == 6 and game.shots[5].weapon == 1 and active_gap >= interval_ticks and game.state.ammo == [0,85,0,0,0,0],"Release/re-arm after Resume respects retained recovery and spends exactly one pistol round"): return false
+	if not await wait_shots(5,4): return false
+	var active_gap: int = game.shots[4].tick-game.shots[3].tick-paused_ticks
+	if not expect(game.shots.size() == 5 and game.shots[4].weapon == 1 and active_gap >= interval_ticks and game.state.ammo == [0,85,0,0,0,0],"Release/re-arm after Resume respects retained recovery and spends exactly one pistol round"): return false
 	Input.action_release("fire")
 	for tick in range(interval_ticks+2): await physics_frame
 	var retired = game.player
@@ -122,11 +130,11 @@ func check_input() -> bool:
 	stale_event.action = "fire"
 	stale_event.pressed = true
 	retired._unhandled_input(stale_event)
-	if not expect(game.shots.size() == 6 and game.state.ammo == [0,85,0,0,0,0] and retired.weapon_cooldowns == retired_cooldowns,"Retired player's real input entry rejects a ready stale fire event"): return false
+	if not expect(game.shots.size() == 5 and game.state.ammo == [0,85,0,0,0,0] and retired.weapon_cooldowns == retired_cooldowns,"Retired player's real input entry rejects a ready stale fire event"): return false
 	Input.action_press("fire")
 	for tick in range(20): await physics_frame
 	Input.action_release("fire")
-	if not expect(game.shots.size() == 8 and game.state.ammo == [0,83,0,0,0,0] and retired.weapon_cooldowns == retired_cooldowns,"Only current Player spends two rounds; scheduled retired Player cannot fire or spend"): return false
+	if not expect(game.shots.size() == 7 and game.state.ammo == [0,83,0,0,0,0] and retired.weapon_cooldowns == retired_cooldowns,"Only current Player spends two shared-pool rounds; scheduled retired Player cannot fire or spend"): return false
 	print("MEASURE synthetic native ammo shots=",game.shots," dry=",game.dry_events," paused_ticks=",paused_ticks)
 	return true
 

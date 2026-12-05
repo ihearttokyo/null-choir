@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Supply = preload("res://scripts/earned_supplies.gd")
+
 class ObservedGame extends "res://scripts/main.gd":
 	func _capture_game_mouse() -> void: pass
 
@@ -39,11 +41,20 @@ func run() -> void:
 	game.player.position = Vector3(0,0.04,0)
 	game.player.set_process_unhandled_input(false)
 	game.state.owned_weapons.assign([0,1,3])
-	game.state.ammo.assign([0,90,0,6,0,0])
+	game.state.ammo.assign([0,6,0,0,0,0])
 	game.state.weapon = 3
+	# The real defeat transaction only accepts an authored actor ID. Pick a
+	# regular worker with no supply or champion transaction of its own.
+	var grants: Array = Supply.chapter(game.level.layout).grants
+	var candidates: Array = game.level.layout.data.enemies.filter(func(spec):
+		return spec.kind == "worker" and not spec.has("seal_guardian") and not spec.has("door_warden") and not grants.any(func(grant): return grant.carrier == spec.id))
+	if candidates.is_empty():
+		push_error("SETUP: no authored ordinary worker for the native defeat transaction")
+		await finish(2);return
+	var worker_id: String = candidates[0].id
 	var actor = ObservedWorker.new()
 	game.level.add_child(actor)
-	actor.configure(game,{"id":"role_worker","kind":"worker","cell":[0.5,0.5],"yaw":0})
+	actor.configure(game,{"id":worker_id,"kind":"worker","cell":[0.5,0.5],"yaw":0})
 	actor.position = Vector3(0,0.03,-3)
 	actor.set_physics_process(false)
 	game.enemies.append(actor)
@@ -66,18 +77,18 @@ func run() -> void:
 	var deadline = Time.get_ticks_msec()+2500
 	while actor.hits.size()<5 and Time.get_ticks_msec()<deadline: await physics_frame
 	Input.action_release("fire")
-	if actor.hits.size()!=5 or game.state.ammo[3]!=1 or not actor.hits.all(func(hit): return hit.physics and hit.player_source and hit.weapon==3):
+	if actor.hits.size()!=5 or game.state.ammo[1]!=1 or not actor.hits.all(func(hit): return hit.physics and hit.player_source and hit.weapon==3):
 		push_error("SETUP: five genuine native hits must spend five rounds")
 		await finish(2);return
 	for index in range(5):
 		if actor.hits[index].amount != 16 or actor.hits[index].hp_after != maxi(0,76-16*(index+1)):
 			push_error("INTENDED RED: each native repeater hit must deal16 to natural76HP worker")
 			await finish(1);return
-	print("MEASURE first_hp=",actor.hits[0].hp_after," final_hp=",actor.hp," spent=",6-game.state.ammo[3])
+	print("MEASURE first_hp=",actor.hits[0].hp_after," final_hp=",actor.hp," spent=",6-game.state.ammo[1])
 	if actor.hits[0].hp_after!=60:
 		push_error("INTENDED RED: first repeater hit must deal16 to natural76HP worker")
 		await finish(1);return
-	if actor.hp!=0 or not "role_worker" in game.state.removed:
+	if actor.hp!=0 or not worker_id in game.state.removed:
 		push_error("Five confirmed16damage hits must naturally kill the76HP worker")
 		await finish(1);return
 	print("PASS native repeater16: real heldfire, five rounds, first60HP and natural fifth-hit death")

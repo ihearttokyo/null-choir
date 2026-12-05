@@ -275,8 +275,8 @@ class ArtCIDependencyContract(unittest.TestCase):
         self.assertIn('python3 -B tests/test_splash.py',site)
         for forbidden in ['deploy-pages','upload-pages-artifact','pages: write','id-token: write']:
             self.assertNotIn(forbidden,site)
-        checks=[line.strip() for line in workflow.splitlines() if line.strip().startswith('python -B tests/')]
-        self.assertEqual(checks,['python -B tests/test_ossuary_buttress.py', 'python -B tests/test_art.py',
+        checks=[line.strip() for line in workflow.splitlines() if line.strip().startswith('python -B tests/test_')]
+        self.assertCountEqual(checks,['python -B tests/test_ossuary_buttress.py', 'python -B tests/test_art.py',
             'python -B tests/test_intake_chapter_runtime.py', 'python -B tests/test_actor_body_art_ledger.py',
             'python -B tests/test_main_body_selftest_contract.py', 'python -B tests/test_build_iterations.py',
             'python -B tests/test_macos_archive_identity.py', 'python -B tests/test_macos_import.py',

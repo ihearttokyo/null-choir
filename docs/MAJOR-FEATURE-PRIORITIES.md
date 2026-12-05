@@ -4,6 +4,8 @@ Updated: 3 December 2026 (JST)
 
 This is the working checklist for the native Goal. Read it first, execute the highest-priority unfinished major block, and update its status and evidence as work progresses. Preserve accepted work; do not restart completed features or replace implementation with repeated planning.
 
+> **Goal set aside for one experiment.** The checklist and release register below are retained. The active [Pressure and Purpose experiment](PRESSURE-AND-PURPOSE-EXPERIMENT.md) is a draft-only trial, not completion or replacement of this roadmap.
+
 ## Goal
 
 Deliver NULL CHOIR's remaining major upgrades through coherent v0.xxx releases: high-quality coherent title/chapter/runtime artwork with genuine native8K/editable masters; eight distinctive vertical levels with two exploration loops, seven tradition-inspired structures and two unique hero set pieces per level, meaningful routes/hazards/discoveries/revelations; in-game illustrated connected progression/interludes; rich live 1995-era pixel music artwork and accessible controls; the selected offline Suno soundtrack in its intended campaign/title/progression roles; differentiated weapon/projectile capabilities and scarcity, enemy/boss/difficulty/anatomical consequences and responsive combat; complete campaign continuity, checkpoints/save/Continue/lore/endings; and matching README/existing Site/released builds for every major upgrade. Reconcile delivered/partial/missing, preserve accepted work, prioritize genuinely major improvements, independently accept each feature at at least 9.2/10 unrounded, freeze it and deliver.
@@ -185,6 +187,8 @@ Seven aesthetic directions: Christian, Buddhist, Shinto, Islamic, Hindu, Jewish 
 ## [ ] P07 — Differentiated arsenal, scarcity and authored combat consequences
 
 **Status: substantial v0.096 systems delivered; encounter-level qualification and broader consequences partial.**
+
+[Pressure and Purpose](PRESSURE-AND-PURPOSE-EXPERIMENT.md) is the source preview for related P04/P07/P08 changes: shared ammunition, distinct enemy attacks and weapon reports, optional traps, a corner map and direct record access. It does not count as a released build or close these priorities.
 
 - [x] Six weapon/effect families, finite carrier-earned equipment, partial-capacity pending drops, walk-over loot/seals and32 finite Space-operated healing points are delivered.
 - [x] Worker pressure-clutch and Nursery Warden front pressure-node mechanics are delivered within their authored scopes. They are not universal headshots or general anatomical hitboxes.

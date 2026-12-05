@@ -25,20 +25,28 @@ func configure(owner_game: Node, source: CollisionObject3D, origin: Vector3, des
 			var visuals = game.ammo_visuals()
 			if visuals != null: visuals.marrow(self)
 	else:
+		# Role-coded hostile shots remain legible within broader volleys; player
+		# projectiles keep the established warm red because they have no enemy kind.
+		var role: String = str(shooter.get("kind")) if is_instance_valid(shooter) and shooter.has_method("combat_visual_state") else ""
+		var shot_color: Color = Color(1.0,.3,.12)
+		if role == "caster": shot_color = Color(1.0,.36,.16)
+		elif role == "guardian": shot_color = Color(1.0,.72,.32)
+		elif role == "nursery_warden": shot_color = Color(.96,.18,.14)
+		elif role == "choir_avatar": shot_color = Color(.83,.28,.72)
 		var mesh = MeshInstance3D.new()
 		mesh.mesh = SphereMesh.new()
 		mesh.mesh.radius = 0.18
 		mesh.mesh.height = 0.36
 		var material = StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Color(1.0,0.3,0.12)
+		material.albedo_color = shot_color
 		material.emission_enabled = true
 		material.emission = material.albedo_color
 		material.emission_energy_multiplier = 3.0
 		mesh.material_override = material
 		add_child(mesh)
 		var light = OmniLight3D.new()
-		light.light_color = material.albedo_color
+		light.light_color = shot_color
 		light.light_energy = 2.0
 		light.omni_range = 3.0
 		add_child(light)
