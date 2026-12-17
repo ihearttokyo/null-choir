@@ -39,6 +39,10 @@ var _repeat_release_intervals: Array[float] = [0.0,0.0,0.0,0.0,0.0,0.0]
 var _repeat_weapon: int = -1
 var _repeat_started_at: float = -1.0
 var _fire_pressed: bool = false
+# One real edge, admitted only during the last 80 ms of an existing recovery.
+# Never alter the cooldown, synthesize a hold or carry a shot to another weapon.
+const TAP_GRACE := 0.080
+var _tap_weapon := -1
 var _weapon_intent: int = -1
 var _fire_release_required: bool = false
 var _interact_release_required: bool = false
@@ -69,6 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		look(event.screen_relative * game.settings.sensitivity * 0.002)
 	if game.has_method("queue_use_asset_input") and game.queue_use_asset_input(self,event):
 		_fire_pressed = false
+		_tap_weapon = -1
 		if event.is_action_pressed("fire"): _fire_release_required = true
 		return
 	if event.is_action_released("interact"): _interact_release_required = false
@@ -79,6 +84,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_fire_release_required = false
 	if event.is_action_pressed("fire") and not event.is_echo() and not _fire_release_required:
 		_fire_pressed = true
+		_tap_weapon = game.state.weapon if cooldown > 0.0 and cooldown <= TAP_GRACE else -1
 	if not event.is_echo():
 		if event.is_action_pressed("weapon_next"): _weapon_intent = 6
 		if event.is_action_pressed("weapon_previous"): _weapon_intent = 7
@@ -143,7 +149,13 @@ func _physics_process(delta: float) -> void:
 	elif selection == 7: cycle_weapon(-1)
 	elif selection in game.state.owned_weapons: game.state.weapon = selection
 	if _repeat_weapon >= 0 and _repeat_weapon != game.state.weapon: _end_repeat()
-	var attempt := _fire_pressed or (Input.is_action_pressed("fire") and not _fire_release_required)
+	if _tap_weapon >= 0 and _tap_weapon != game.state.weapon:
+		_fire_pressed = false # A released edge belongs to the old weapon, even on this tick.
+		_tap_weapon = -1
+	if cooldown > TAP_GRACE or _fire_release_required:
+		_tap_weapon = -1
+	var attempt := _fire_pressed or held or (_tap_weapon >= 0 and cooldown <= 0.0)
+	if attempt and cooldown <= 0.0: _tap_weapon = -1
 	_fire_pressed = false
 	var fired := fire() if attempt else false
 	if not _current_map() or not game.playing: return
@@ -201,6 +213,7 @@ func cancel_actions() -> void:
 	if game.has_method("clear_observations"): game.clear_observations()
 	_end_repeat()
 	_fire_pressed = false
+	_tap_weapon = -1
 	_weapon_intent = -1
 	if game != null and game.has_method("_cancel_interaction_input"): game._cancel_interaction_input(self)
 	_fire_release_required = Input.is_action_pressed("fire")
@@ -214,6 +227,7 @@ func fire() -> bool:
 	var index = game.state.weapon
 	var ammo_pool: int = AmmoPools.pool_for(index)
 	if ammo_pool > 0 and game.state.ammo[ammo_pool] <= 0:
+		_tap_weapon = -1
 		if dry_fire_time <= 0:
 			dry_fire_time = 0.35
 			if game.has_method("dry_fire"): game.dry_fire(index)
@@ -230,6 +244,7 @@ func fire() -> bool:
 		_end_repeat()
 		return false
 	if cooldown > 0: return false
+	_tap_weapon = -1
 	# Same accepted-fire transaction as ammo/cooldown, before reentrant callbacks.
 	var relay_recock := _combat_relay_primed and _combat_relay_remaining > 0.0
 	var sequence: int = game.state.shot_sequence[index]

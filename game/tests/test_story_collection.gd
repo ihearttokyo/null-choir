@@ -58,15 +58,17 @@ func collect_story(index: int) -> bool:
 	if not expect(story.id == MAPS[index]+"_story" and story.get("requires",[]).is_empty() and story.get("requires_defeated",[]).is_empty() and game.state.keys.is_empty(),"Actual story is optional without seals or boss prerequisites: "+story.id): return false
 	if not expect(story.get("text") is String and not story.text.strip_edges().is_empty() and game.level.markers.has(story.id) and game.state.discoveries == earned and not index in earned,"Uncollected authored story retains its marker, text and unearned index: "+story.id): return false
 	if not await interact_at(story): return false
+	var copied: String = "RECORD COPIED: "+game.Narrative.RECORDS[index].title+"\nRead it: "+game.preferences.binding_text("records")
+	if not expect(game.pressure_fixtures.event.is_empty() == (index not in [1,2]),"Only two authored contacts warn on copy"): return false
 	earned.append(index) # Expected observations only; never assigned to campaign discoveries.
-	if not expect(game.state.discoveries == earned and game.state.discoveries.count(index) == 1 and game.state.removed.count(story.id) == 1 and not game.level.markers.has(story.id) and game.message == story.text,"Actual Main.interact earns exactly this index, removes its marker and notifies its authored text: "+story.id): return false
+	if not expect(game.state.discoveries == earned and game.state.discoveries.count(index) == 1 and game.state.removed.count(story.id) == 1 and not game.level.markers.has(story.id) and game.message == copied,"Actual Main.interact earns exactly this index, removes its marker and names its record and actual reader binding: "+story.id): return false
 	var once: Dictionary = game.state.to_dict().duplicate(true)
 	game.interact()
-	if not expect(game.state.to_dict() == once and not game.level.markers.has(story.id) and game.message == story.text,"Repeated interaction cannot duplicate or change the collected story: "+story.id): return false
+	if not expect(game.state.to_dict() == once and not game.level.markers.has(story.id) and game.message == copied,"Repeated interaction cannot duplicate or change the collected story: "+story.id): return false
 	if not expect(game._save() == OK,"Actual per-map campaign save succeeds: "+story.id): return false
 	var restored = Campaign.new()
 	if not expect(restored.load_progress(game.progress_path),"Actual saved campaign decodes: "+story.id): return false
-	if not expect(restored.to_dict() == game.state.to_dict() and restored.discoveries == earned and restored.removed.count(story.id) == 1,"Disk roundtrip preserves the full actual campaign and earned story: "+story.id): return false
+	if not expect(JSON.parse_string(JSON.stringify(restored.to_dict())) == JSON.parse_string(JSON.stringify(game.state.to_dict())) and restored.discoveries == earned and restored.removed.count(story.id) == 1,"Disk roundtrip preserves the full actual campaign and earned story: "+story.id): return false
 	print("EARNED ",index," ",story.id," count=",earned.size())
 	return true
 
@@ -120,7 +122,10 @@ func expect(condition: bool, detail: String) -> bool:
 func finish(status: int) -> void:
 	if is_instance_valid(game): game.show_title()
 	paused = false
-	await create_timer(0.1).timeout
+	if is_instance_valid(game):
+		game.music.stop()
+		game.effects.stop()
+	await preload("res://tests/wall_clock_wait.gd").seconds(self,0.18)
 	if is_instance_valid(game): game.free()
 	await process_frame
 	await process_frame

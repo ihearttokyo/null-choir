@@ -79,7 +79,7 @@ func run() -> void:
 		pending_navigation.append(weakref(navigation._baking.source))
 	game.show_title()
 	retired_button.pressed.emit()
-	assert(game.menu.get_child(0).text == "NULL CHOIR")
+	assert(game.menu.get_child(0).text == game.BuildInfo.DISPLAY_NAME)
 	# Arranged completion/discovery tests presentation, not earned traversal.
 	for index in range(8): game.state.complete_level()
 	game.state.discover(0)
@@ -116,7 +116,7 @@ func run() -> void:
 		assert(Time.get_ticks_usec() < deadline)
 		await process_frame
 		await physics_frame
-	await create_timer(0.12).timeout
+	await preload("res://tests/wall_clock_wait.gd").seconds(self,0.18)
 	print("PASS native illustrated descent-map menus: earned-only texture reveals, detached presentation, opt-in animation/static reset,  actual Intake startup, pause/back/resume, no state writes or unearned records, retired caller rejection and controlled ending/record navigation; not physical-input or campaign completion")
 	# Let this resumed signal callback release its coroutine/locals before shutdown.
 	call_deferred("quit",0)

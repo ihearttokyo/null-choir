@@ -88,7 +88,7 @@ func run() -> void:
 		var expected_title = "YOUR VOICE ISSUED THE FIRST ORDER\nTHE RESTRAINT WAS BUILT AROUND YOU" if clues.size()==8 else "THE RESTRAINT IS OPEN\nTHE VOICE NOW USES YOUR NAME"
 		assert(game.menu.get_child(0).text==expected_title)
 		assert(game.menu.get_child(4).text=="Descent map")
-		assert(game.menu.get_child(5).text==narrative.ENDINGS["complete" if clues.size()==8 else "normal"].body)
+		assert(game.ending_page.text==narrative.ENDINGS["complete" if clues.size()==8 else "normal"].body)
 		game.menu.get_child(4).pressed.emit()
 		assert(game.menu.get_child(0).text=="DESCENT MAP" and game.state.to_dict()==before and FileAccess.get_sha256(game.progress_path)==saved_sha)
 		game.menu.get_child(1).pressed.emit()
@@ -124,7 +124,10 @@ func verify_body(expected: String) -> void:
 func finish(status: int) -> void:
 	if is_instance_valid(game): game.show_title()
 	paused = false
-	await create_timer(.15).timeout
+	if is_instance_valid(game):
+		game.music.stop()
+		game.effects.stop()
+	await preload("res://tests/wall_clock_wait.gd").seconds(self,0.18)
 	if is_instance_valid(game): game.free()
 	await process_frame
 	await process_frame

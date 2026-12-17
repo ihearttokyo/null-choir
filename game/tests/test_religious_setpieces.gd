@@ -70,9 +70,9 @@ func run() -> void:
 	root.add_child(game)
 	AudioServer.set_bus_mute(0,true)
 	game.state.new_campaign(0)
-	game.state.level_index = index
+	for prior in index: game.state.complete_level()
 	game.start_level()
-	var briefing: bool = game.message.begins_with("MARA / ") if index in [0,1] else game.message == layout.data.mission
+	var briefing: bool = game.message == game.FieldRadio.briefing(index) and not game.message.is_empty()
 	if not expect(game.playing and briefing,"Actual map entry must start gameplay with its authored briefing"): return
 	game.pause_game()
 	await physics_frame
@@ -84,7 +84,7 @@ func run() -> void:
 		var models = game.level.get_children().filter(func(node): return node.scene_file_path == path)
 		if not expect(models.size() == 1,"Set piece appears exactly once in the real playable scene: "+art): return
 		var model = models[0]
-		if not expect(model.position.is_equal_approx(layout.world_position(spec.cell)) and is_equal_approx(model.rotation.y,deg_to_rad(spec.yaw)),"Native authored placement and facing retained"): return
+		if not expect(model.position.is_equal_approx(layout.world_position(spec.cell)+Vector3.UP*spec.get("height",0.0)) and is_equal_approx(model.rotation.y,deg_to_rad(spec.yaw)),"Native authored placement and facing retained"): return
 		var meshes = 0
 		var local_bounds: AABB
 		var roof = model.position.y+layout.roof_height(Vector2i(spec.cell[0],spec.cell[1]))
@@ -127,7 +127,10 @@ func run() -> void:
 	if not expect(await RecordedAudioRelease.stop(game),"Recording must drain before successful scenery-test teardown"): return
 	game.show_title()
 	paused = false
-	await create_timer(.1).timeout
+	if is_instance_valid(game):
+		game.music.stop()
+		game.effects.stop()
+	await preload("res://tests/wall_clock_wait.gd").seconds(self,0.18)
 	game.free()
 	await process_frame
 	await process_frame

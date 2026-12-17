@@ -25,11 +25,11 @@ const Motion = preload("res://scripts/enemy_motion.gd")
 const Projectile = preload("res://scripts/projectile.gd")
 const WINDUPS = {"crawler":0.25,"worker":0.45,"caster":0.70,"brute":0.80,"guardian":0.75,"summoner":1.20,"nursery_warden":1.00,"choir_avatar":1.05}
 const LATE = {
-	"brute":{"hp":210,"speed":4.8,"radius":0.62,"height":3.3,"scale":4.4,"cooldown":3.0,"recovery":0.8},
-	"guardian":{"hp":260,"speed":3.2,"radius":0.65,"height":3.7,"scale":4.7,"cooldown":2.6,"recovery":0.9},
-	"summoner":{"hp":150,"speed":0.0,"radius":0.45,"height":4.2,"scale":5.6,"cooldown":3.8,"recovery":0.7},
-	"nursery_warden":{"hp":1200,"speed":3.6,"radius":1.0,"height":5.4,"scale":7.3,"cooldown":3.2,"recovery":0.9},
-	"choir_avatar":{"hp":1600,"speed":2.8,"radius":1.0,"height":5.6,"scale":7.6,"cooldown":3.0,"recovery":1.1}}
+	"brute":{"hp":210,"speed":4.8,"radius":0.62,"height":3.3,"scale":4.4,"recovery":0.8},
+	"guardian":{"hp":260,"speed":3.2,"radius":0.65,"height":3.7,"scale":4.7,"recovery":0.9},
+	"summoner":{"hp":150,"speed":0.0,"radius":0.45,"height":4.2,"scale":5.6,"recovery":0.7},
+	"nursery_warden":{"hp":1200,"speed":3.6,"radius":1.0,"height":5.4,"scale":7.3,"recovery":0.9},
+	"choir_avatar":{"hp":1600,"speed":2.8,"radius":1.0,"height":5.6,"scale":7.6,"recovery":1.1}}
 
 var game: Node
 var id: String
@@ -50,6 +50,7 @@ var recovery_time: float = 0
 var _counter_time: float = 0
 var _committed_target: Node3D
 var _committed_aim: Vector3
+var _committed_phase: int = -1
 var _rush_time: float = 0
 var _rush_direction: Vector3
 var _rush_hit: bool = false
@@ -256,6 +257,7 @@ func _physics_process(delta: float) -> void:
 		_rush_time = 0
 		pose_time = 0
 		_committed_variant = -1
+		_committed_phase = -1
 		_released = false
 	var aim = target.global_position+Vector3(0,1.0,0)
 	var range_to_target = global_position.distance_to(target.global_position)
@@ -353,18 +355,22 @@ func combat_visual_state() -> Dictionary:
 		stage = "recovery"
 		progress = 1.0-maxf(recovery_time,pose_time)/_recovery_duration if _recovery_duration > 0 else 0.0
 	elif alerted and Vector2(velocity.x,velocity.z).length_squared() > .001: stage = "move"
-	var pattern: Dictionary = _attack_fan(_committed_variant)
+	var tell_phase: int = _committed_phase if _committed_phase >= 0 else phase
+	var pattern: Dictionary = _attack_fan(_committed_variant,tell_phase)
 	return {"phase":stage,"progress":clampf(progress,0,1),"variant":_committed_variant if stage in ["windup","release","recovery"] else -1,
 		"facing":sprite.frame%8,"hurt":hurt_time > 0,"boss_phase":phase,
 		"fan_count":pattern.get("count",0) if stage == "windup" else 0,"fan_spread":pattern.get("spread",0.0) if stage == "windup" else 0.0,
 		"fan_radial":pattern.get("radial",false) if stage == "windup" else false}
 
-func _attack_fan(variant: int) -> Dictionary:
-	if kind == "caster": return {"count":3,"spread":0.10}
-	if kind == "guardian": return {"count":3,"spread":0.12}
-	if kind == "nursery_warden" and variant == 1: return {"count":5 if phase > 0 else 3,"spread":0.16}
-	if kind == "choir_avatar" and variant == 0: return {"count":5 if phase > 0 else 3,"spread":0.22}
-	if kind == "choir_avatar" and variant == 1: return {"count":12 if phase > 0 else 8,"radial":true}
+func _attack_fan(variant: int, attack_phase: int = -1) -> Dictionary:
+	var pattern_phase: int = attack_phase if attack_phase >= 0 else phase
+	# These values also drive the actual discharge. Caster lanes sweep laterally
+	# across escape routes; Guardian lanes stay concentrated on its committed aim.
+	if kind == "caster": return {"count":3,"spread":0.22}
+	if kind == "guardian": return {"count":3,"spread":0.10}
+	if kind == "nursery_warden" and variant == 1: return {"count":5 if pattern_phase > 0 else 3,"spread":0.16}
+	if kind == "choir_avatar" and variant == 0: return {"count":5 if pattern_phase > 0 else 3,"spread":0.22}
+	if kind == "choir_avatar" and variant == 1: return {"count":12 if pattern_phase > 0 else 8,"radial":true}
 	return {}
 
 func _current_map() -> bool:
@@ -428,6 +434,7 @@ func _windup_seconds() -> float:
 func _begin_attack(aim: Vector3) -> void:
 	_committed_target = target
 	_committed_variant = _attack_variant
+	_committed_phase = phase
 	_released = false
 	_committed_aim = aim
 	telegraph_time = _windup_seconds()
@@ -438,7 +445,7 @@ func _begin_attack(aim: Vector3) -> void:
 func _release_attack() -> void:
 	if not _valid_target(_committed_target): return
 	_released = true
-	attack_time = _profile.get("cooldown",0.8 if kind == "crawler" else 1.7 if kind == "worker" else 2.2)*(0.8 if phase > 0 else 1.0)
+	attack_time = Motion.attack_cooldown(kind)*(0.8 if _committed_phase > 0 else 1.0)
 	recovery_time = _profile.get("recovery",0.45 if kind == "crawler" else 0.65 if kind == "worker" else 0.9)
 	recovery_time = maxf(recovery_time,champion.get("recovery",0.0))
 	_recovery_duration = recovery_time
@@ -465,11 +472,11 @@ func _release_attack() -> void:
 		var hit = get_world_3d().direct_space_state.intersect_ray(shot)
 		if not hit.is_empty(): _attack(hit.collider,10,{"attack_kind":"hitscan","origin":origin,"incoming_direction":(shot.to-shot.from).normalized(),"hit_position":hit.position})
 	elif kind == "caster":
-		_fire_pattern(3,false,0.10)
+		_release_projectile_fan()
 
 func _release_late_attack() -> void:
 	if hp <= 0 or not active: return
-	if kind == "brute" or (kind == "nursery_warden" and _attack_variant == 0):
+	if kind == "brute" or (kind == "nursery_warden" and _committed_variant == 0):
 		_rush_direction = _committed_aim-global_position
 		_rush_direction.y = 0
 		_rush_direction = _rush_direction.normalized()
@@ -481,14 +488,20 @@ func _release_late_attack() -> void:
 		velocity.x = _rush_direction.x*Motion.charge_speed(kind)
 		velocity.z = _rush_direction.z*Motion.charge_speed(kind)
 	elif kind == "guardian":
-		_fire_pattern(3,false,0.12)
+		_release_projectile_fan()
 	elif kind == "summoner":
 		_summon()
 	elif kind == "nursery_warden":
-		_fire_pattern(5 if phase > 0 else 3,false,0.16)
+		_release_projectile_fan()
 	elif kind == "choir_avatar":
-		_fire_pattern((12 if phase > 0 else 8) if _attack_variant == 1 else (5 if phase > 0 else 3),_attack_variant == 1,0.22)
-	if kind in ["nursery_warden","choir_avatar"]: _attack_variant = 1-_attack_variant
+		_release_projectile_fan()
+	if kind in ["nursery_warden","choir_avatar"]: _attack_variant = 1-_committed_variant
+
+func _release_projectile_fan() -> void:
+	# The same immutable role/phase/committed-variant profile feeds the tell and
+	# the projectile directions; don't retarget an advertised volley at release.
+	var pattern: Dictionary = _attack_fan(_committed_variant,_committed_phase)
+	_fire_pattern(int(pattern.get("count",0)),bool(pattern.get("radial",false)),float(pattern.get("spread",0.13)))
 
 func _finish_charge() -> void:
 	_rush_time = 0
@@ -620,6 +633,7 @@ func take_damage(amount: int, source: Node3D, context: Dictionary = {}) -> void:
 			if not game.earned_defeated(self): return
 			defeat_committed = true
 		_committed_variant = -1
+		_committed_phase = -1
 		_released = false
 		telegraph_time = 0
 		stagger_time = 0
@@ -635,6 +649,7 @@ func take_damage(amount: int, source: Node3D, context: Dictionary = {}) -> void:
 		_event("death")
 	elif telegraph_time > 0 and _counter_time <= 0:
 		_committed_variant = -1
+		_committed_phase = -1
 		_released = false
 		telegraph_time = 0
 		pose_time = 0

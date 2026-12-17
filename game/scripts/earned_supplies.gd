@@ -191,6 +191,52 @@ static func collect(snapshot: Dictionary, layout, difficulty: int, id: String) -
 		drops.remove_at(index); next.earned_supply.loot_claimed.append(id)
 	return next if valid(next.earned_supply,next,layout,difficulty) else {}
 
+static func _drop_remaining(snapshot: Dictionary, id: String) -> int:
+	var earned: Variant = snapshot.get("earned_supply",{})
+	if not earned is Dictionary: return -1
+	var drops: Variant = earned.get("loot_drops",[])
+	if not drops is Array: return -1
+	for drop in drops:
+		if drop is Dictionary and drop.get("grant_id","")==id:
+			return int(drop.get("remaining",-1))
+	return 0
+
+static func collection_receipt(before: Dictionary, after: Dictionary, layout, id: String) -> Dictionary:
+	# Derive presentation only from the committed before/after transaction. This
+	# metadata is transient and intentionally never enters the campaign schema.
+	if before.is_empty() or after.is_empty(): return {}
+	var grants := grant_map(chapter(layout))
+	if not grants.has(id): return {}
+	var grant: Dictionary = grants[id]
+	var old_remaining: int = _drop_remaining(before,id)
+	var remaining: int = _drop_remaining(after,id)
+	if old_remaining<=0 or remaining<0 or remaining>=old_remaining: return {}
+	var weapon: int = int(grant.get("weapon",-1))
+	match grant.get("kind",""):
+		"ammo":
+			var old_ammo: Variant = before.get("ammo",[])
+			var new_ammo: Variant = after.get("ammo",[])
+			var pool: int = AmmoPools.pool_for(weapon)
+			if not old_ammo is Array or not new_ammo is Array or old_ammo.size()!=6 or new_ammo.size()!=6: return {}
+			var ammo_transfer: int = int(new_ammo[pool])-int(old_ammo[pool])
+			if ammo_transfer<=0: return {}
+			return {"kind":"ammo","grant_id":id,"carrier":str(grant.carrier),"weapon":weapon,
+				"pool":pool,"label":AmmoPools.label_for(weapon),
+				"amount":ammo_transfer,"remaining":remaining,
+				"full":int(new_ammo[pool])>=AmmoPools.capacity_for(weapon)}
+		"armor":
+			var armor_transfer: int = int(after.get("armor",-1))-int(before.get("armor",-1))
+			if armor_transfer<=0: return {}
+			return {"kind":"armor","grant_id":id,"carrier":str(grant.carrier),"amount":armor_transfer,
+				"remaining":remaining,"full":int(after.armor)>=200}
+		"unlock":
+			var old_owned: Variant = before.get("owned_weapons",[])
+			var new_owned: Variant = after.get("owned_weapons",[])
+			if not old_owned is Array or not new_owned is Array or weapon<0: return {}
+			var unlocked: bool = not weapon in old_owned and weapon in new_owned
+			return {"kind":"unlock","grant_id":id,"carrier":str(grant.carrier),"weapon":weapon,"unlocked":unlocked}
+	return {}
+
 static func heal(snapshot: Dictionary, layout, difficulty: int, station_id: String) -> Dictionary:
 	if not valid(snapshot.get("earned_supply"),snapshot,layout,difficulty): return {}
 	var next := snapshot.duplicate(true)

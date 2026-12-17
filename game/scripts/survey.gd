@@ -1,6 +1,7 @@
 extends Node2D
 
 # Native editable instrument derived from inspected source/art/references/survey-02.png.
+const Radio = preload("res://scripts/field_radio.gd")
 const SealGuardians = preload("res://scripts/seal_guardians.gd")
 const MARKER_ATLAS = preload("res://assets/art/hud/marker_glyphs.png")
 const PANEL = Rect2(466,110,158,104)
@@ -88,13 +89,19 @@ func _draw() -> void:
 	var view = draw_state()
 	if view.is_empty(): return
 	var layout = game.level.layout
-	heading.text = "SURVEY  /  "+str(layout.data.title).to_upper()
-	legend.text = game.preferences.binding_text("survey")+" CLOSE · EXPLORED"
+	heading.text = "N ↑   "+str(layout.data.title).to_upper()
+	legend.text = game.preferences.binding_text("survey")+" CLOSE"
+	# Do not reveal a record through walls. Once discovered, give it a bearing
+	# even if the icon would sit underneath the player or beyond the map edge.
+	for icon in view.icons:
+		if icon.symbol == "R" and not game.state.level_index in game.state.discoveries:
+			legend.text = "RECORD   "+Radio.bearing((Vector2(icon.cell)+Vector2(0.5,0.5)-view.player)*float(layout.data.cell_size))
+			break
 	draw_rect(PANEL,Color(0.015,0.018,0.021,0.88))
 	draw_rect(PANEL,COPPER,false,1)
 	draw_rect(MAP_FRAME,Color(0.025,0.029,0.032,0.94))
 	draw_rect(MAP_FRAME,IVORY.darkened(0.55),false,1)
-	var geometry = _map_geometry(view.player)
+	var geometry = _map_geometry(view.player,view.cells)
 	var scale_map: float = geometry.scale
 	var origin: Vector2 = geometry.origin
 	for cell in view.cells:
@@ -113,7 +120,8 @@ func _draw() -> void:
 	var center: Vector2 = geometry.player_center
 	var forward = Vector2(-sin(view.yaw),-cos(view.yaw))
 	var side = Vector2(-forward.y,forward.x)
-	draw_colored_polygon(PackedVector2Array([center+forward*4,center-forward*2.5+side*2,center-forward*2.5-side*2]),IVORY)
+	draw_circle(center,4.5,Color(0.015,0.018,0.021))
+	draw_colored_polygon(PackedVector2Array([center+forward*5,center-forward*3+side*3,center-forward*3-side*3]),Color(0.56,1.0,0.85))
 
 func _glyph_region(id: String) -> Rect2:
 	var cell: Array = marker_art[id].region
@@ -122,9 +130,21 @@ func _glyph_region(id: String) -> Rect2:
 func _glyph_sprite(id: String, rect: Rect2, tint: Color = IVORY) -> void:
 	draw_texture_rect_region(MARKER_ATLAS,rect,_glyph_region(id),tint)
 
-func _map_geometry(player: Vector2) -> Dictionary:
-	var center: Vector2 = MAP_FRAME.get_center()
-	return {"scale":MAP_CELL_SIZE,"origin":center-player*MAP_CELL_SIZE,"player_center":center}
+func _map_geometry(player: Vector2, cells: Array = []) -> Dictionary:
+	# Fit the route already walked. Unknown rooms and living enemies stay off the map.
+	var lo := player
+	var hi := player
+	for cell in cells:
+		lo = lo.min(Vector2(cell))
+		hi = hi.max(Vector2(cell)+Vector2.ONE)
+	var room := MAP_FRAME.size-Vector2(12,12)
+	var extent := (hi-lo).max(Vector2.ONE)
+	var units := minf(MAP_CELL_SIZE,minf(room.x/extent.x,room.y/extent.y))
+	var center := MAP_FRAME.get_center()
+	var offset := center-player*units
+	offset = offset.max(MAP_FRAME.position+Vector2(6,6)-lo*units)
+	offset = offset.min(MAP_FRAME.end-Vector2(6,6)-hi*units)
+	return {"scale":units,"origin":offset,"player_center":offset+player*units}
 
 func _icon_placements(view: Dictionary, geometry: Dictionary) -> Array:
 	var placed: Array = []

@@ -183,9 +183,13 @@ func _run() -> void:
 	for i in range(90):
 		await physics_frame
 	check(main.pressure_fixtures.activated and "encounter:foundry_furnace_crossfire" in main.state.removed,"live lamp calls the existing Foundry squad")
-	check(main.message == main.pressure_fixtures.event.get("line",""),"the live trap warning survives the encounter cue")
+	check(main.pressure_fixtures.warning_text().begins_with("LIVE CONTACT  /  KEEP OUT") and main.hud.labels.Hazard.visible,"the live trap is distinct and survives the encounter cue")
+	check(is_equal_approx(main.pressure_fixtures.boundary.scale.x,2.45),"live contact draws the damage perimeter")
 	check(main.state.health < 100,"staying on the energized floor damages the player")
 	await snap("foundry-live-contact")
+	main.player.position = main.level.layout.world_position(main.level.layout.data.spawn)
+	for i in 308: await physics_frame
+	check(main.pressure_fixtures.warning_text()=="FLOOR CLEAR" and main.pressure_fixtures.event.is_empty(),"clear cue follows retirement, not discharge")
 	check(EnemySource.health_cap("nursery_warden",0,1.0)>300,"Merciful boss durability increased")
 	await _entry(main,4)
 	var boss

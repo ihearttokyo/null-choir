@@ -136,6 +136,20 @@ func check_fire_intent() -> bool:
 	mouse(false)
 	if not await step(1): return false
 	if not expect(game.shots.size() == 2,"Two queued press edges occupy one attempt slot"): return false
+	for action in ["queue","cancel","swap","early","same_tick_swap"]:
+		if not await fresh_player(1): return false
+		game.player.cooldown = .081 if action == "early" else .065
+		mouse(true)
+		mouse(false)
+		if action == "same_tick_swap": game.player._weapon_intent = 3
+		if not await step(1): return false
+		if not expect(game.shots.is_empty() and game.state.ammo[1] == 90,"Buffer never fires early"): return false
+		if action == "cancel": game.player.cancel_actions()
+		if action == "swap": game.state.weapon = 3
+		if not await step(8): return false
+		if action == "queue":
+			if not expect(game.shots.size()==1 and game.shots[0].tick==4 and game.state.ammo[1]==89,"Late tap reaches first eligible tick exactly once"): return false
+		elif not expect(game.shots.is_empty() and game.state.ammo[1]==90,"No stale trigger: "+action): return false
 	if not await check_pause_and_menu(): return false
 	if not await check_repeat_and_recovery(): return false
 	if not await check_interact_and_hitch(): return false

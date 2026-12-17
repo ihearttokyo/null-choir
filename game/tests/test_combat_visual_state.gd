@@ -215,9 +215,9 @@ func run() -> void:
 		var before: int = game.level.get_child_count()
 		crossing._release_attack()
 		var rupture_release: Dictionary = crossing.combat_visual_state()
-		if game.level.get_child_count()-before != (5 if role == "nursery_warden" else 12) or rupture_release.boss_phase != 1 or rupture_release.variant != 1:
+		if game.level.get_child_count()-before != (3 if role == "nursery_warden" else 8) or rupture_release.boss_phase != 1 or rupture_release.variant != 1:
 			failures += 1
-			push_error("Displayed ruptured boss tell matches its actual release pattern")
+			push_error("Pre-rupture lane count stays committed through the phase change")
 		for child in game.level.get_children():
 			if child is Projectile: child.free()
 		crossing.free()

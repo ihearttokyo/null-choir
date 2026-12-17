@@ -3,6 +3,13 @@ extends RefCounted
 ## Late-role walking speeds remain Enemy.LATE's single active authority.
 const REGULAR_SPEEDS = {"crawler":7.6,"worker":4.4,"caster":3.8}
 const STRAFE_SPEEDS = {"worker":2.8,"caster":2.4}
+# Shorter role-owned rests make active groups keep pressure up, without
+# shortening their authored windups, recovery poses, projectile speed, or damage.
+# Boss phase-two acceleration is still applied by Enemy after this base interval.
+const ATTACK_COOLDOWNS = {
+	"crawler":0.68,"worker":1.45,"caster":1.85,
+	"brute":2.6,"guardian":2.25,"summoner":3.25,
+	"nursery_warden":2.75,"choir_avatar":2.6}
 # Sight and preferred combat distances are role-owned rather than one shared
 # radius. The angle is a horizontal half-cone in radians; large bodies notice
 # more peripheral motion, while the crawler is more committed to its approach.
@@ -42,6 +49,9 @@ static func vision_dot(role: String) -> float:
 
 static func standoff(role: String) -> Dictionary:
 	return STANDOFF.get(role,{})
+
+static func attack_cooldown(role: String) -> float:
+	return float(ATTACK_COOLDOWNS.get(role,2.2))
 
 static func search_seconds(role: String) -> float:
 	return float(SEARCH_SECONDS.get(role,3.0))

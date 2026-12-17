@@ -16,12 +16,9 @@ static func overview(campaign) -> Dictionary:
 	var ivory: bool = "ivory" in campaign.keys
 	var objective: String = "The descent is complete. Recovered records remain available below."
 	if depth < LEVEL_NAMES.size():
-		if blood and ivory:
-			objective = "Both seals recovered. Find the exit; remaining encounters may still bar the route."
-		elif blood:
-			objective = "Blood seal recovered. Search the current level for the Ivory seal."
-		elif ivory:
-			objective = "Ivory seal recovered. Search the current level for the Blood seal."
-		else:
-			objective = "Recover the Blood and Ivory seals. Explore both routes and watch for optional records."
+		var radio = preload("res://scripts/field_radio.gd")
+		objective = radio.routes(depth,campaign.keys)
+		if not campaign.seal_drops.is_empty():
+			objective = "A bearer fell. Follow the compass bearing beside the seal on your HUD. Walk over it to take it."
+		objective += "\n\n"+radio.briefing(depth)
 	return {"rows": rows, "cleared": depth, "records": recovered, "blood": blood, "ivory": ivory, "objective": objective}

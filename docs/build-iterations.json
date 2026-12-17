@@ -45,6 +45,11 @@
       "ordinal": 99,
       "candidate": "the-red-door",
       "status": "reserved"
+    },
+    {
+      "ordinal": 100,
+      "candidate": "the-return-line",
+      "status": "reserved"
     }
   ]
 }

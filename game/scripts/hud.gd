@@ -3,6 +3,7 @@ extends Node2D
 const SealGuardians = preload("res://scripts/seal_guardians.gd")
 const Variation = preload("res://scripts/weapon_variation.gd")
 const AmmoPools = preload("res://scripts/ammo_pools.gd")
+const Radio = preload("res://scripts/field_radio.gd")
 const Survey = preload("res://scripts/survey.gd")
 const AMMO_ATLAS = preload("res://assets/art/effects/ammo_vfx.png")
 const HUD_ATLAS = preload("res://assets/art/hud/hud_kit.png")
@@ -40,7 +41,7 @@ func _ready() -> void:
 	_label("LevelTitle",Rect2(12,8,306,22),14)
 	_label("Discovery",Rect2(12,30,306,18),10)
 	_label("Objective",Rect2(348,8,280,20),12,HORIZONTAL_ALIGNMENT_RIGHT)
-	_label("SealState",Rect2(374,30,254,30),10,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label("SealState",Rect2(318,29,310,17),9,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label("BossTitle",Rect2(156,47,216,17),11)
 	_label("BossPhase",Rect2(375,47,109,17),10,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label("BossHealth",Rect2(252,79,136,16),10,HORIZONTAL_ALIGNMENT_CENTER)
@@ -51,11 +52,13 @@ func _ready() -> void:
 	_label("WeaponName",Rect2(164,345,180,15),10,HORIZONTAL_ALIGNMENT_CENTER)
 	for index in 6:
 		_label("ArsenalSlot"+str(index+1),Rect2(ARSENAL_LABEL_X[index],331,9,12),7)
-	_label("AmmoValue",Rect2(367,323,105,27),18)
+	_label("AmmoValue",Rect2(367,323,110,27),18)
 	_label("AmmoCapacity",Rect2(428,348,44,12),7,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label("AmmoStatus",Rect2(367,348,59,12),8)
 	_label("FireModeHint",Rect2(352,301,128,13),8,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label("RecoveryProgress",Rect2(558,348,76,12),8,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label("Receipt",Rect2(12,185,436,40),11).add_theme_color_override("font_color",Color(0.55,1.0,0.80))
+	_label("Hazard",Rect2(12,141,436,22),12).add_theme_color_override("font_color",AMBER)
 	_label("SupplyPrompt",Rect2(96,225,448,24),10,HORIZONTAL_ALIGNMENT_CENTER)
 	_label("InteractionPrompt",Rect2(128,250,384,32),12,HORIZONTAL_ALIGNMENT_CENTER)
 	_label("InteractionBinding",Rect2(96,286,448,30),11,HORIZONTAL_ALIGNMENT_CENTER)
@@ -121,22 +124,11 @@ func draw_state() -> Dictionary:
 		if owned: recovered += 1
 	var objective = "RECOVER SEALS %d/%d" % [recovered,required.size()] if recovered < required.size() else "OPEN GATE" if closed_gate else "BREAK THE RESTRAINT" if pending_manifestation else "REACH DESCENT"
 	var seal_state_text: String = "  ".join(seal_text)
-	var early_intake: bool = state.level_index == 0 and data.get("id","") == "intake"
-	var early_foundry: bool = state.level_index == 1 and data.get("id","") == "foundry"
-	if early_intake:
-		if recovered < required.size():
-			objective = "RESCUE MARA AT THE SERVICE LIFT"
-			seal_state_text = "TWO SEALS OPEN THE LIFT\n"+seal_state_text
-		elif closed_gate:
-			objective = "OPEN THE SERVICE LIFT FOR MARA"
-	elif early_foundry:
-		if recovered < required.size():
-			objective = "OVERRIDE THE FALSE ORDER"
-			var blood_mark: String = "+" if "blood" in state.keys else "-"
-			var ivory_mark: String = "+" if "ivory" in state.keys else "-"
-			seal_state_text = "FURNACE WEST: BLOOD ["+blood_mark+"]  CRUCIBLE EAST: IVORY ["+ivory_mark+"]\nFIRST SEAL WAKES THAT SIDE'S RETURN"
-		elif closed_gate:
-			objective = "OPEN THE EXIT GATE"
+	if recovered < required.size():
+		objective = Radio.TASKS[state.level_index]
+		seal_state_text = Radio.seal_line(game)
+	elif closed_gate and state.level_index == 0:
+		objective = "OPEN THE SERVICE LIFT FOR MARA"
 	var boss: Dictionary = {}
 	for actor in game.enemies:
 		if is_instance_valid(actor) and actor._current_map() and actor.active and actor.hp > 0 and actor.kind in ["nursery_warden","choir_avatar"]:
@@ -176,11 +168,12 @@ func draw_state() -> Dictionary:
 	var capacity: int = int(AmmoPools.capacity_for(state.weapon)) if state.weapon > 0 else 0
 	var ammo_label: String = str(AmmoPools.label_for(state.weapon)) if state.weapon > 0 else "AMMO-FREE"
 	var recovered_records: int = state.discoveries.size()
-	var discovery_text: String = ("RECORD RECOVERED" if discovery else "RECORD UNREAD")+" // %d/8" % recovered_records
+	var discovery_text: String = ("RECORD COPIED" if discovery else "RECORD MISSING")+" // %d/8" % recovered_records
 	if recovered_records > 0: discovery_text += "  ·  "+game.preferences.binding_text("records")+" READ"
+	else: discovery_text += "  ·  "+game.preferences.binding_text("survey")+" MAP"
 	return {"arsenal":arsenal,"seals":seals,"discovery":discovery,"progress":progress,"boss":boss,
 		"title":"%02d/08  %s" % [state.level_index+1,data.title],
-		"objective":objective,"seal_text":seal_state_text,"early_foundry":early_foundry,
+		"objective":objective,"seal_text":seal_state_text,
 		"discovery_text":discovery_text,
 		"progress_text":"RECORDS %d/8" % state.discoveries.size(),
 		"health":state.health,"armor":state.armor,"weapon_name":profile.name,
@@ -203,7 +196,7 @@ func _process(_delta: float) -> void:
 	view = draw_state()
 	var active: bool = not view.is_empty() and game.playing
 	for id in labels:
-		if id not in ["SupplyPrompt","InteractionPrompt","InteractionBinding","BossTitle","BossHealth","BossPhase","Transmission","RelayTimer","FireModeHint"]:
+		if id not in ["Hazard","Receipt","SupplyPrompt","InteractionPrompt","InteractionBinding","BossTitle","BossHealth","BossPhase","Transmission","RelayTimer","FireModeHint"]:
 			labels[id].visible = active
 	if not view.is_empty():
 		labels.LevelTitle.text = view.title
@@ -211,7 +204,6 @@ func _process(_delta: float) -> void:
 		labels.RecoveryProgress.text = view.progress_text
 		labels.Objective.text = view.objective
 		labels.SealState.text = view.seal_text
-		_font_size(labels.SealState,9 if view.get("early_foundry",false) else 10)
 		labels.BossTitle.text = view.boss.get("name","")
 		labels.BossHealth.text = "%d / %d" % [view.boss.hp,view.boss.max_hp] if not view.boss.is_empty() else ""
 		labels.BossPhase.text = "RUPTURE" if view.boss.get("phase",0) > 0 else "MANIFEST"
@@ -221,6 +213,7 @@ func _process(_delta: float) -> void:
 		labels.ArmorValue.text = str(view.armor)
 		labels.WeaponName.text = view.weapon_name
 		labels.AmmoValue.text = view.ammo
+		_font_size(labels.AmmoValue,14 if view.ammo.length()>10 else 17)
 		labels.AmmoCapacity.text = view.capacity
 		labels.AmmoStatus.text = view.ammo_status
 		var ammo_color = DANGER if view.ammo_status == "EMPTY" else AMBER if view.ammo_status == "LOW" else IVORY
@@ -237,6 +230,12 @@ func _process(_delta: float) -> void:
 	labels.InteractionPrompt.visible = active and not view.get("prompt","").is_empty()
 	labels.InteractionBinding.visible = labels.InteractionPrompt.visible
 	labels.FireModeHint.visible = active and not view.get("fire_mode_hint","").is_empty()
+	labels.Receipt.text = game.pickup_receipt() if active and game.has_method("pickup_receipt") else ""
+	labels.Receipt.visible = not labels.Receipt.text.is_empty()
+	var fixture = game.get("pressure_fixtures") if active else null
+	labels.Hazard.text = fixture.warning_text() if is_instance_valid(fixture) else ""
+	labels.Hazard.visible = not labels.Hazard.text.is_empty()
+	labels.Hazard.position.y = 141 if view.get("boss",{}).is_empty() else 161
 	var supply: Dictionary = game.supply_display() if game.has_method("supply_display") else {}
 	labels.SupplyPrompt.text = supply.get("text","")+" / "+supply.get("binding","") if not supply.is_empty() else ""
 	labels.SupplyPrompt.visible = active and not supply.is_empty()

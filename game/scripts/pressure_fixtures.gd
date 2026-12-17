@@ -5,9 +5,9 @@ const FIXTURES := {
 	"intake": {"art":"intake_seven_lamps","offset":Vector2(0,0.72),"id":"lamp_bleed","kind":"blood","group":"intake_bell_release",
 		"prompt":"OPEN THE LAMP DRAIN","line":"The lamps are full of blood. Step off the tiles.", "cue":"drain_bleed"},
 	"foundry": {"art":"foundry_lamp_manifold","offset":Vector2(0.72,0),"id":"lamp_crossfeed","kind":"arc","group":"foundry_crucible_ascent",
-		"prompt":"BRIDGE THE DEAD CONTACT","line":"The floor's live. Something heard the relay.", "cue":"relay_arc"},
+		"prompt":"BRIDGE THE DEAD CONTACT","line":"The relay's closing. Step back.", "cue":"relay_arc"},
 	"processional": {"art":"processional_seven_reeds","offset":Vector2(0,0.55),"id":"reeds_pressure","kind":"gas","group":"processional_organ_answer",
-		"prompt":"OPEN THE PURGE COCK","line":"Don't breathe down here. Take the high side.", "cue":"pipe_purge"},
+		"prompt":"OPEN THE PURGE COCK","line":"The pipe's about to vent.", "cue":"pipe_purge"},
 	"reliquary": {"art":"reliquary_seven_vessels","offset":Vector2(0,0.62),"id":"vessel_return","kind":"blood","group":"reliquary_wheel_commit",
 		"prompt":"DRAIN THE TOP VESSEL","line":"That isn't oil. Get off the floor.", "cue":"drain_bleed"},
 }
@@ -33,6 +33,11 @@ var hit_wait := 0.0
 var activated := false
 var hazard_root: Node3D
 var glow: OmniLight3D
+var boundary: MeshInstance3D
+var floor_axes := Basis.IDENTITY
+var clear_left := 0.0
+const DANGER_NAMES := {"blood":"BLOOD DRAIN","arc":"LIVE CONTACT","gas":"GAS LEAK"}
+const GET_OUT := {"blood":"Leave the red ring","arc":"Get off the blue tiles","gas":"Back away from the vent"}
 var warning_shape: MeshInstance3D
 var discharge_shape: Node3D
 var hatch: Node3D
@@ -67,11 +72,9 @@ func operate(id: String) -> void:
 		_begin(control,floor_point)
 		if is_instance_valid(switch_mesh): switch_mesh.hide()
 
-func record_copied(point: Vector3, binding: String) -> void:
+func record_copied(point: Vector3) -> void:
 	if not RECORD_TRAPS.has(chapter): return
-	var spec: Dictionary = RECORD_TRAPS[chapter].duplicate()
-	spec.line = str(spec.line)+"\nRead the copy: "+binding
-	_begin(spec,point)
+	_begin(RECORD_TRAPS[chapter],point)
 
 func cross_floor(observer: Node3D) -> void:
 	if chapter != "foundry" or spent.has("buried_contact") or not event.is_empty() or not _current(): return
@@ -104,7 +107,9 @@ func _begin(spec: Dictionary,point: Vector3) -> void:
 	elapsed = 0.0
 	hit_wait = 0.0
 	activated = false
-	_warn(spec.line,5)
+	clear_left = 0.0
+	if not RECORD_TRAPS.has(chapter) or spec.id != RECORD_TRAPS[chapter].id:
+		_warn(spec.line,WARN_TIME)
 	if game.effects != null: game.effects.play(spec.cue,-10)
 	hazard_root = Node3D.new()
 	add_child(hazard_root)
@@ -127,7 +132,29 @@ func _begin(spec: Dictionary,point: Vector3) -> void:
 	warning_shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hazard_root.add_child(warning_shape)
 	warning_shape.position.y = 0.065
+	boundary = MeshInstance3D.new()
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.95
+	rim.outer_radius = 1.0
+	rim.rings = 48
+	rim.ring_segments = 6
+	boundary.mesh = rim
+	boundary.material_override = _material(TINTS[spec.kind],1.0,1.7)
+	boundary.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	boundary.position.y = 0.095
+	hazard_root.add_child(boundary)
+	# Preserve the horizontal danger radius while following the local pitch
+	# of the tiles, including the Processional reeds' sloping service floor.
+	var unit: float = game.level.layout.data.cell_size
+	var east: Vector3 = game.level.layout.world_position([(point.x+0.5)/unit,point.z/unit])
+	var south: Vector3 = game.level.layout.world_position([point.x/unit,(point.z+0.5)/unit])
+	floor_axes = Basis(Vector3(1,clampf((east.y-point.y)*2,-.5,.5),0),Vector3.UP,Vector3(0,clampf((south.y-point.y)*2,-.5,.5),1))
+	_fit_ring(warning_radius,warning_radius)
 	_place_hatch(spec.group)
+
+func _fit_ring(radius: float, maximum: float) -> void:
+	boundary.basis = floor_axes*Basis.from_scale(Vector3(radius,1,radius))
+	warning_shape.basis = floor_axes*Basis.from_scale(Vector3(radius/maximum,1,radius/maximum))
 
 func _place_hatch(group: String) -> void:
 	if "encounter:"+group in game.state.removed: return
@@ -158,8 +185,17 @@ func _place_hatch(group: String) -> void:
 	hatch.add_child(edge)
 	edge.position.y = -0.65
 
+func warning_text() -> String:
+	if event.is_empty(): return "FLOOR CLEAR" if clear_left > 0.0 else ""
+	var name_text: String = DANGER_NAMES[event.kind]
+	if not activated: return "%s  /  %s" % [name_text,GET_OUT[event.kind]]
+	return "%s  /  KEEP OUT  %ds" % [name_text,maxi(1,ceili(ACTIVE_TIME+WARN_TIME-elapsed))]
+
 func _physics_process(delta: float) -> void:
-	if event.is_empty() or not _current(): return
+	if event.is_empty():
+		if clear_left > 0.0 and _current(): clear_left = maxf(0.0,clear_left-delta)
+		return
+	if not _current(): return
 	elapsed += delta
 	if not activated and elapsed >= WARN_TIME:
 		activated = true
@@ -175,6 +211,7 @@ func _physics_process(delta: float) -> void:
 		hazard_root = null
 		hatch = null
 		discharge_shape = null
+		clear_left = 1.25
 		event = {}
 		return
 	hit_wait -= delta
@@ -182,6 +219,7 @@ func _physics_process(delta: float) -> void:
 	var radius := RADIUS
 	if event.kind == "gas":
 		radius = lerpf(1.45,3.25,clampf((elapsed-WARN_TIME)/1.9,0.0,1.0))
+		_fit_ring(radius,3.25)
 		if is_instance_valid(discharge_shape):
 			discharge_shape.scale = Vector3(radius/2.0,1.0,radius/2.0)
 	var height := 1.6 if event.kind == "gas" else 0.75
@@ -198,7 +236,7 @@ func _discharge() -> void:
 	glow.light_energy = 1.25
 	if game.effects != null and is_instance_valid(hatch): game.effects.play("hatch_unseat",-12)
 	game.activate_encounter(event.group)
-	_warn(event.line,4)
+	# The dedicated hazard strip stays readable even across encounter or save notices.
 	# The lamp exposes you only while you're in the open; otherwise they get the noise at the switch.
 	var witness := event_origin
 	var feet: Vector3 = game.player.global_position

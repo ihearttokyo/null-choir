@@ -34,6 +34,10 @@ func run() -> void:
 	if not expect(data.cells.size() == known.size() and not data.has("enemies"),"Presentation uses actual discovery and does not expose enemies"): return
 	for icon in data.icons:
 		if not expect([icon.cell.x,icon.cell.y] in known,"Only discovered locations receive icons"): return
+	var extremes = [Vector2i(0,0),Vector2i(40,40)]
+	var fitted: Dictionary = survey._map_geometry(Vector2(40,40),extremes)
+	for cell in extremes:
+		if not expect(survey.MAP_FRAME.has_point(fitted.origin+Vector2(cell)*fitted.scale),"Both ends of the discovered route stay in view"): return
 	var before = game.state.to_dict().duplicate(true)
 	survey.draw_state()
 	if not expect(game.state.to_dict() == before,"Survey presentation is read-only"): return
@@ -53,7 +57,7 @@ func run() -> void:
 	if not expect(not survey.visible,"Pause closes survey before displaying menu"): return
 	game.resume_game()
 	var key = InputEventKey.new()
-	key.physical_keycode = KEY_M
+	key.physical_keycode = KEY_TAB
 	key.pressed = true
 	if not expect(InputMap.event_is_action(key,"survey"),"Default desktop survey control"): return
 	var pad = InputEventJoypadButton.new()
@@ -87,11 +91,15 @@ func run() -> void:
 	var old_prefs = prefs.to_dict()
 	old_prefs.version = 1
 	old_prefs.values.erase("reduced_damage_flashes")
-	old_prefs.bindings.erase("survey")
-	if not expect(prefs.from_dict(old_prefs) and prefs.binding_text("survey").contains("M"),"Legacy preferences acquire only the new default action"): return
+	old_prefs.values.erase("sound_test_reduced_motion")
+	for action in ["survey","run","use_asset","records"]: old_prefs.bindings.erase(action)
+	if not expect(prefs.from_dict(old_prefs) and prefs.binding_text("survey").contains("Tab"),"Legacy preferences acquire only the new default action"): return
 	game.state.complete_level()
 	if not expect(game.state.explored.is_empty(),"Next level has independent unexplored routes"): return
 	game.show_title()
+	game.music.stop()
+	game.effects.stop()
+	await preload("res://tests/wall_clock_wait.gd").seconds(self,0.18)
 	game.free()
 	paused = false
 	await process_frame

@@ -6,6 +6,7 @@ const EarnedRuntime = preload("res://scripts/earned_supply_runtime.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const IntakeMachineryState = preload("res://scripts/intake_machinery.gd")
 const RedDoor = preload("res://scripts/red_door.gd")
+const FieldRadio = preload("res://scripts/field_radio.gd")
 const Narrative = preload("res://scripts/narrative.gd")
 const Level = preload("res://scripts/level.gd")
 const Player = preload("res://scripts/player.gd")
@@ -42,6 +43,7 @@ var enemies: Array = []
 var sound_test: Control
 var menu: VBoxContainer
 var intermission_route: Control
+var ending_page: RichTextLabel
 var menu_scroll: ScrollContainer
 var pending_action: String = ""
 var pending_button: Button
@@ -109,6 +111,9 @@ func cancel_supply_input() -> void:
 
 func reset_supply_sweep() -> void:
 	if InputMap.has_action("use_asset"): earned_runtime.reset(self)
+
+func pickup_receipt() -> String:
+	return earned_runtime.pickup_receipt(self)
 
 func supply_display() -> Dictionary:
 	return earned_runtime.display(self)
@@ -316,8 +321,6 @@ func _finish_red_door(opening: Node3D) -> void:
 	if not is_instance_valid(opening) or red_door != opening: return
 	_clear_red_door()
 	start_campaign(_red_door_mode)
-	if playing and _scene_level_index == 0:
-		notify("MARA / RADIO\nI got my leg loose. Open the Intake gate so I can get to the service lift.",10)
 
 func _pause_red_door() -> void:
 	if not is_instance_valid(red_door) or not red_door.active: return
@@ -369,7 +372,13 @@ func start_level() -> void:
 	player = Player.new()
 	level.add_child(player)
 	player.configure(self)
-	var fresh_entry: bool = state.position == Vector3.ZERO and not loaded_positions
+	# Between chapters the committed entry is deliberately unplaced. Resolve
+	# that sentinel before the normal two-frame validation; never repair over
+	# a real saved pose or replace snapshots on an ordinary Continue.
+	var entry_handoff: bool = (state.position == Vector3.ZERO and state.checkpoint_id == "entry"
+		and state.actors == null and state.yaw == null and state.pitch == null
+		and state.removed.is_empty() and state.keys.is_empty() and state.explored.is_empty())
+	var fresh_entry: bool = state.position == Vector3.ZERO and (not loaded_positions or entry_handoff)
 	if fresh_entry: state.position = level.layout.world_position(level.layout.data.spawn)
 	player.position = state.position + Vector3(0,0.04,0)
 	player.rotation.y = state.yaw if state.yaw != null and not fresh_entry else deg_to_rad(level.layout.data.spawn_yaw)
@@ -401,12 +410,7 @@ func start_level() -> void:
 		if "encounter:"+group.id in state.removed: level.apply_encounter_cue(group,true)
 	damage_flash = 0
 	hit_flash = 0
-	message = ("ELLIS MARR / RECOVERY TECHNICIAN\n" if state.level_index == 0 else "")+level.layout.data.mission
-	message_time = 7
-	if fresh_entry and state.level_index == 0:
-		notify("MARA / EMERGENCY CHANNEL\nI'm heading for the lift. Get both seals and open the gate. I'll meet you on the other side.",10)
-	if fresh_entry and state.level_index == 1:
-		notify("MARA / RADIO\nI'm in the lift. The voice using your name ordered an unseal. Silence either feed first: Furnace left, Crucible right. Taking its seal wakes that return passage.",12)
+	notify(FieldRadio.briefing(state.level_index),10)
 	if state.health <= 0:
 		show_recovery()
 		return
@@ -851,13 +855,14 @@ func interact() -> void:
 	match spec.kind:
 		"key": collect_key(spec.id)
 		"story":
+			var first_copy: bool = not state.level_index in state.discoveries
 			state.discover(state.level_index)
 			state.removed.append(spec.id)
 			level.remove_marker(spec.id)
 			var binding := preferences.binding_text("records")
 			notify("RECORD COPIED: "+Narrative.RECORDS[state.level_index].title+"\nRead it: "+binding,8)
-			if is_instance_valid(pressure_fixtures):
-				pressure_fixtures.record_copied(level.layout.world_position(spec.cell),binding)
+			if first_copy and is_instance_valid(pressure_fixtures):
+				pressure_fixtures.record_copied(level.layout.world_position(spec.cell))
 		"exit":
 			if not _has_keys(spec.get("requires",[])): return
 			for id in spec.get("requires_defeated",[]):
@@ -1033,14 +1038,23 @@ func continue_campaign() -> void:
 
 func show_ending() -> void:
 	show_title()
+	message_time = 0
 	music.play_interlude()
 	var revelation = "YOUR VOICE ISSUED THE FIRST ORDER\nTHE RESTRAINT WAS BUILT AROUND YOU" if state.discoveries.size() == 8 else "THE RESTRAINT IS OPEN\nTHE VOICE NOW USES YOUR NAME"
 	_show_menu(revelation,[["New campaign",show_difficulty],["Return to title",show_title]])
 	_button("Recovered records",func(): show_records(show_ending))
 	_button("Descent map",func(): show_descent_map(show_ending))
 	_record_body(Narrative.ENDINGS["complete" if state.discoveries.size() == 8 else "normal"].body)
-	# Keep the earned mouth illustration readable beside a compact ending rail.
-	# The existing scroll/focus behavior retains the complete ending body.
+	# Put the account on the first screen, not below four buttons in a second scroll.
+	canvas.get_node("BuildVersion").hide()
+	ending_page = menu.get_child(-1)
+	ending_page.reparent(canvas,false)
+	ending_page.position = Vector2(16,140)
+	ending_page.size = Vector2(392,180)
+	ending_page.accessibility_name = "Final account. Scroll for the rest."
+	ending_page.focus_neighbor_right = ending_page.get_path_to(menu.get_child(1))
+	for i in range(1,5):
+		menu.get_child(i).focus_neighbor_left = menu.get_child(i).get_path_to(ending_page)
 	menu_scroll.position = Vector2(422, 32)
 	menu_scroll.size = Vector2(202, 290)
 	var ending_heading: Label = menu.get_child(0)
@@ -1141,6 +1155,7 @@ func _show_descent_intermission() -> void:
 	# Only the just-saved actual completion path calls this presentation boundary.
 	if playing or is_instance_valid(level) or state.level_index < 1 or state.level_index > 7: return
 	if menu.get_child_count() == 0 or not menu.get_child(0).text.ends_with(" RESTORED"): return
+	message_time = 0
 	menu.set_meta("descent_intermission", true)
 	music.play_interlude()
 	menu_scroll.position = Vector2(430, 45)
@@ -1165,7 +1180,7 @@ func _show_descent_intermission() -> void:
 		illustration_toggle.add_theme_font_size_override("font_size", 12)
 		illustration_toggle.pressed.connect(_toggle_restored_illustration.bind(illustration_toggle, cleared_index))
 		menu.add_child(illustration_toggle)
-	var dispatch := _descent_dispatch(state.level_index)
+	var dispatch := _descent_dispatch(state.level_index)+"\n\n"+FieldRadio.routes(state.level_index,state.keys)
 	_record_body(dispatch)
 	menu.get_child(menu.get_child_count()-1).custom_minimum_size.y = 96
 
@@ -1293,6 +1308,11 @@ func show_controls() -> void:
 	menu.get_child(2).grab_focus()
 
 func _show_menu(title: String, actions: Array) -> void:
+	if is_instance_valid(ending_page):
+		ending_page.hide()
+		ending_page.queue_free()
+		ending_page = null
+		canvas.get_node("BuildVersion").show()
 	_close_sound_test()
 	if placement_pending: show_title()
 	pending_action = ""
@@ -1715,9 +1735,10 @@ func _verify_registered_weapon(weapon: int, checks: Dictionary, key: String) -> 
 	var old_inventory: Array = state.owned_weapons.duplicate()
 	var old_ammo: Array = state.ammo.duplicate()
 	var old_weapon: int = state.weapon
+	var slot := AmmoPools.pool_for(weapon)
 	var quantity: int = 0
 	for row in content.grants:
-		if row.carrier==carrier.id and row.kind=="ammo" and int(row.weapon)==weapon: quantity+=supply.amount(row,state.difficulty)
+		if row.carrier==carrier.id and row.kind=="ammo" and AmmoPools.pool_for(int(row.weapon))==slot: quantity+=supply.amount(row,state.difficulty)
 	var driver = ExportEarnedDeathTick.new()
 	driver.game=self;driver.observer=player;driver.carrier=carrier
 	driver.process_mode=Node.PROCESS_MODE_ALWAYS
@@ -1739,13 +1760,12 @@ func _verify_registered_weapon(weapon: int, checks: Dictionary, key: String) -> 
 	reset_supply_sweep()
 	await _verify_passive_tick()
 	_process(0)
-	var slot := AmmoPools.pool_for(weapon)
 	var expected_ammo: int = mini(AmmoPools.capacity_for(weapon),int(old_ammo[slot])+quantity)
 	var remainder: int = 0
 	var grants: Dictionary = supply.grant_map(content)
 	for row in state.earned_supply.loot_drops:
 		var grant: Dictionary = grants[row.grant_id]
-		if grant.carrier==carrier.id and grant.kind=="ammo" and int(grant.weapon)==weapon: remainder+=int(row.remaining)
+		if grant.carrier==carrier.id and grant.kind=="ammo" and AmmoPools.pool_for(int(grant.weapon))==slot: remainder+=int(row.remaining)
 	checks[key+"_pickup"]=weapon in state.owned_weapons and state.weapon==weapon and unlock.id in state.earned_supply.loot_claimed and state.ammo[slot]==expected_ammo
 	checks[key+"_finite_ammo_conservation"]=int(state.ammo[slot])-int(old_ammo[slot])+remainder==quantity
 	checks[key+"_retired_floor_not_claimed"]=not unlock.legacy_alias in state.removed
@@ -2040,8 +2060,8 @@ func _verify_export() -> void:
 		push_error("Export workflow failed: registered Scatter carrier transaction")
 		get_tree().quit(1)
 		return
-	checks["scattergun"] = checks["scattergun"] and state.owned_weapons==[0,1,2] and state.weapon==2 and state.ammo[2]==16
-	checks["scattergun_fire"] = await _verify_fire_tick() and state.ammo[2] == 15
+	checks["scattergun"] = checks["scattergun"] and state.owned_weapons==[0,1,2] and state.weapon==2 and state.ammo[2]==18
+	checks["scattergun_fire"] = await _verify_fire_tick() and state.ammo[2] == 17
 	player.position = level.layout.world_position([16.5,16.5])
 	reset_supply_sweep()
 	await get_tree().physics_frame
@@ -2049,13 +2069,18 @@ func _verify_export() -> void:
 	if caster != null:
 		activate_encounter(caster.encounter_id)
 		checks["caster_encounter"] = caster.active and "encounter:"+caster.encounter_id in state.removed
+		# Arrange a target inside this actor's actual sight cone. Exercise the
+		# production perception, windup and release, not a forced projectile.
+		var toward: Vector3 = player.position-caster.position
+		caster.rotation.y = atan2(-toward.x,-toward.z)
 		caster._physics_process(0.05)
+		checks["caster_committed"] = caster.telegraph_time > 0 and caster._committed_target == player
 		caster._physics_process(0.70)
 		checks["caster_art"] = checks["caster_art"] and caster.sprite.texture != null and caster.motion_mode == CharacterBody3D.MOTION_MODE_FLOATING
 	var projectiles = 0
 	for node in level.get_children():
-		if node.get_script() == Enemy.Projectile: projectiles += 1
-	checks["caster_flight"] = projectiles == 1
+		if node.get_script() == Enemy.Projectile and node.shooter == caster: projectiles += 1
+	checks["caster_flight"] = caster != null and projectiles == 3
 	# Continue actual inventory; the first registered new capability is earned
 	# by production carrier death then real passive finite collection.
 	set_process(false)
@@ -2111,7 +2136,7 @@ func _verify_export() -> void:
 		get_tree().quit(1)
 		return
 	print("PASS packaged Red Door editable-derived geometry, isolated story start and decoded original score")
-	print("PASS packaged title Ogg resource/transport/decoded PCM; audible-loop approval pending")
+	print("PASS packaged title MP3 resource/transport/decoded PCM; audible-loop approval pending")
 	print("PASS packaged title, start, fire, pause, checkpoint restoration, Foundry and Processional scene/art/recorded PCM, scattergun/caster flight, retained MIDI sources and notices")
 	print("PASS packaged full8 scenes/art/recorded PCM: intake,foundry,processional,reliquary,nursery,ossuary,inversion,heart")
 	print("PASS packaged retained MIDI sources: intake,foundry,processional,reliquary,nursery,ossuary,inversion,heart")

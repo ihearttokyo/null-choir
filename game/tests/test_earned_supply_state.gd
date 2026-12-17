@@ -4,8 +4,16 @@ const Supply = preload("res://scripts/earned_supplies.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const Layout = preload("res://scripts/level_data.gd")
 const Preferences = preload("res://scripts/preferences.gd")
+const AmmoPools = preload("res://scripts/ammo_pools.gd")
+const EarnedRuntime = preload("res://scripts/earned_supply_runtime.gd")
 var failures: int = 0
 var checks: int = 0
+
+class ReceiptGame extends RefCounted:
+	const Player = preload("res://scripts/player.gd")
+	var level: Node3D
+	var player: CharacterBody3D
+	var state: Dictionary = {"ammo":[0,0,0,0,0,0],"armor":0}
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -67,19 +75,36 @@ func _run() -> void:
 				if row.grant_id==grant.id: pending=row
 			if check(not pending.is_empty(),"sole pending reward retained"):
 				var snapshot: Dictionary = recovered._resources()
-				snapshot.ammo[1]=178
+				var capacity: int=AmmoPools.capacity_for(1)
+				snapshot.ammo[1]=capacity-2
 				# Existing baseline grants are >=10. Preserve exact partial remainder.
 				var first: Dictionary = Supply.collect(snapshot,layout,1,grant.id)
 				if check(not first.is_empty(),"partial transfer accepted"):
-					check(first.ammo[1]==180,"capacity no overflow")
+					check(first.ammo[1]==capacity,"capacity no overflow")
 					var left: int = 0
 					for row in first.earned_supply.loot_drops:
 						if row.grant_id==grant.id: left=int(row.remaining)
 					check(left==int(pending.remaining)-2,"exact remainder")
+					var first_receipt: Dictionary=Supply.collection_receipt(snapshot,first,layout,grant.id)
+					check(first_receipt.get("kind","")=="ammo" and int(first_receipt.get("amount",0))==2
+						and first_receipt.get("label","")=="RIVETS" and int(first_receipt.get("remaining",-1))==left
+						and bool(first_receipt.get("full",false)),"partial receipt reports exact RIVETS, remainder and full reserve")
 					check(Supply.collect(first,layout,1,grant.id).is_empty(),"full cap leaves remainder")
-					first.ammo[1]-=3
-					var second: Dictionary = Supply.collect(first,layout,1,grant.id)
-					check(not second.is_empty() and second.ammo[1]==180,"spend then transfer3")
+					var spent: Dictionary=first.duplicate(true)
+					spent.ammo[1]-=3
+					var second: Dictionary = Supply.collect(spent,layout,1,grant.id)
+					check(not second.is_empty() and second.ammo[1]==capacity,"spend then transfer3")
+					var second_receipt: Dictionary=Supply.collection_receipt(spent,second,layout,grant.id)
+					check(int(second_receipt.get("amount",0))==3 and int(second_receipt.get("remaining",-1))==left-3,
+						"second partial receipt reports only the current remainder")
+					var exact: Dictionary=snapshot.duplicate(true)
+					exact.ammo[1]=capacity-int(pending.remaining)
+					var complete: Dictionary=Supply.collect(exact,layout,1,grant.id)
+					var full_receipt: Dictionary=Supply.collection_receipt(exact,complete,layout,grant.id)
+					check(not complete.is_empty() and int(full_receipt.get("amount",0))==int(pending.remaining)
+						and int(full_receipt.get("remaining",-1))==0 and bool(full_receipt.get("full",false)),
+						"complete receipt reports full exact transfer")
+					receipt_accumulator_cases(second,first_receipt,second_receipt,left-3)
 		# Collected exact alias may preclaim a still-living new carrier, but
 		# arbitrary removals and absent alias links never get this exception.
 		var legacy: Dictionary = document.duplicate(true)
@@ -113,21 +138,110 @@ func _run() -> void:
 		var forged: Dictionary = healing.to_dict()
 		forged.earned_supply.healing_remaining[station.id]=int(station.capacity)
 		check(not Campaign.new().from_dict(forged),"legacy station refill contradiction rejected")
+	unlock_receipt_case()
 	check(count==145,"exact chapter-scoped145 legacy records")
 	preferences_cases()
 	failure_path_case()
 	print("EARNED_SUPPLY_STATE checks=",checks," failures=",failures," native_physics_and_economy_not_claimed=true")
 	quit(0 if failures==0 else 1)
 
+func receipt_accumulator_cases(second: Dictionary, first_receipt: Dictionary, second_receipt: Dictionary, current_left: int) -> void:
+	var game = ReceiptGame.new()
+	game.level=Node3D.new();game.player=CharacterBody3D.new()
+	game.state.ammo=second.ammo.duplicate()
+	var runtime=EarnedRuntime.new()
+	runtime._pickup_receipt_scene=game.level
+	runtime._pickup_receipt_player=game.player
+	runtime._record_collection_receipt(game,first_receipt)
+	runtime._record_collection_receipt(game,second_receipt)
+	var text: String=runtime.pickup_receipt(game)
+	check(text.begins_with("RIVETS +5 / DROP "+str(current_left)+" LEFT"),"cumulative receipt updates the same partial grant remainder")
+	check(text.split("\n",false).size()<=2 and text.length()<=50,"receipt line budget is two compact lines")
+	game.state.ammo[1]=AmmoPools.capacity_for(1)-5
+	check(not runtime.pickup_receipt(game).contains("RESERVE FULL"),"reserve-full indication follows current ammo after firing")
+	# A new transaction after the old window expires starts a fresh receipt even
+	# when the HUD did not poll the expired one.
+	runtime._pickup_receipt_expires_msec=Time.get_ticks_msec()-1
+	runtime._record_collection_receipt(game,{"kind":"ammo","grant_id":"new-grant","carrier":"new-carrier",
+		"weapon":1,"pool":1,"label":"RIVETS","amount":3,"remaining":0})
+	check(runtime.pickup_receipt(game)=="RIVETS +3","expired receipt is not accumulated when HUD did not poll")
+	runtime._record_pickup_receipt(game,"armor",{"kind":"armor","source":"armor-grant","amount":2,"remaining":1})
+	runtime._record_pickup_receipt(game,"health:station",{"kind":"health","amount":1,"station":"ENTRY RESERVOIR","remaining":4})
+	var bounded: PackedStringArray=runtime.pickup_receipt(game).split("\n",false)
+	check(bounded.size()==2 and bounded[0].begins_with("ARMOR +2") and bounded[1].begins_with("HEALTH +1"),
+		"receipt retains only the two most recent transaction lines")
+	var old_level=game.level
+	var next_level=Node3D.new()
+	game.level=next_level
+	check(runtime.pickup_receipt(game).is_empty(),"receipt clears when scene identity changes")
+	old_level.free();next_level.free();game.player.free()
+
+func unlock_receipt_case() -> void:
+	var layout=Layout.new()
+	if not check(layout.load_level(2),"unlock receipt chapter loads"): return
+	var content: Dictionary=Supply.chapter(layout)
+	var grant: Dictionary={}
+	for row in content.grants:
+		if row.kind=="unlock": grant=row;break
+	if not check(not grant.is_empty(),"authored chapter weapon unlock exists"): return
+	var state: Dictionary=campaign(2)._resources()
+	state.removed.append(grant.carrier)
+	state.earned_supply=Supply.defeated(state,layout,1,grant.carrier,layout.world_position(grant.recovery_cell))
+	var before: Dictionary=state.duplicate(true)
+	var after: Dictionary=Supply.collect(before,layout,1,grant.id)
+	var receipt: Dictionary=Supply.collection_receipt(before,after,layout,grant.id)
+	check(receipt.get("kind","")=="unlock" and int(receipt.get("weapon",-1))==int(grant.weapon)
+		and bool(receipt.get("unlocked",false)),"collection receipt identifies the exact newly unlocked weapon")
+	var game=ReceiptGame.new()
+	game.level=Node3D.new();game.player=CharacterBody3D.new()
+	var runtime=EarnedRuntime.new()
+	runtime._pickup_receipt_scene=game.level;runtime._pickup_receipt_player=game.player
+	runtime._record_collection_receipt(game,receipt)
+	check(runtime.pickup_receipt(game)=="UNLOCKED: SCATTERGUN","unlock receipt displays the exact weapon name")
+	game.level.free();game.player.free()
+	bundled_unlock_receipt_case()
+
+func bundled_unlock_receipt_case() -> void:
+	var layout=Layout.new()
+	if not check(layout.load_level(5),"Ossuary bundle chapter loads"): return
+	var content: Dictionary=Supply.chapter(layout)
+	var carrier: String="ossuary_enemy_07"
+	var state: Dictionary=campaign(5)._resources()
+	state.removed.append(carrier)
+	state.earned_supply=Supply.defeated(state,layout,1,carrier,layout.world_position([3.5,12.5]))
+	var game=ReceiptGame.new()
+	game.level=Node3D.new();game.player=CharacterBody3D.new()
+	var runtime=EarnedRuntime.new()
+	runtime._pickup_receipt_scene=game.level;runtime._pickup_receipt_player=game.player
+	var unlocks: int=0
+	for grant in content.grants:
+		if str(grant.carrier)!=carrier: continue
+		var before: Dictionary=state.duplicate(true)
+		var after: Dictionary=Supply.collect(before,layout,1,str(grant.id))
+		if after.is_empty(): continue
+		var receipt: Dictionary=Supply.collection_receipt(before,after,layout,str(grant.id))
+		state=after
+		game.state.ammo=state.ammo.duplicate()
+		if receipt.get("kind","")=="unlock" and bool(receipt.get("unlocked",false)): unlocks+=1
+		runtime._record_collection_receipt(game,receipt)
+	var text: String=runtime.pickup_receipt(game)
+	var lines: PackedStringArray=text.split("\n",false)
+	check(unlocks==2,"Ossuary fixture contains both new weapon unlocks")
+	check(lines.size()==2 and lines[0].contains("UNLOCKED: MARROW LAUNCHER")
+		and lines[0].contains("MARROW") and lines[1].contains("UNLOCKED: SCATTERGUN")
+		and lines[1].contains("SHELLS"),"two compact bundle lines retain both unlock names and matching ammo pools")
+	check(Array(lines).all(func(line): return line.length()<=50),"bundled unlock lines remain within the HUD limit")
+	game.level.free();game.player.free()
+
 func preferences_cases() -> void:
 	var current = Preferences.new()
 	var modern: Dictionary = current.to_dict()
-	check(modern.version==4 and modern.bindings.has("use_asset"),"v4 additive action")
+	check(modern.version==5 and modern.bindings.has("use_asset") and modern.bindings.has("records"),"v5 additions available")
 	for version in [1,2,3]:
 		var old: Dictionary = modern.duplicate(true)
 		old.version=version
-		# Joint integration sets V4_ADDITIONS=[run,use_asset].
-		for action in Preferences.V4_ADDITIONS: old.bindings.erase(action)
+		# Preserve the source's staged v4/v5 migrations: old envelopes have neither set.
+		for action in Preferences.V4_ADDITIONS+Preferences.V5_ADDITIONS: old.bindings.erase(action)
 		if version==1:
 			old.bindings.erase("survey")
 			old.values.erase("reduced_damage_flashes")
@@ -136,14 +250,14 @@ func preferences_cases() -> void:
 		var migrated = Preferences.new()
 		check(migrated.from_dict(old),"legacy bindings migration v"+str(version))
 		check(migrated.bindings.interact==old.bindings.interact,"custom interaction binding preserved")
-		for action in Preferences.V4_ADDITIONS:
+		for action in Preferences.V4_ADDITIONS+Preferences.V5_ADDITIONS:
 			var injected: Dictionary = old.duplicate(true)
 			injected.bindings[action]=modern.bindings[action]
 			check(not Preferences.new().from_dict(injected),"reject old envelope modern action injection")
 	# Existing v1 also accepted the already-added survey action. Keep it.
 	var v1_survey: Dictionary = modern.duplicate(true)
 	v1_survey.version=1
-	for action in Preferences.V4_ADDITIONS: v1_survey.bindings.erase(action)
+	for action in Preferences.V4_ADDITIONS+Preferences.V5_ADDITIONS: v1_survey.bindings.erase(action)
 	v1_survey.values.erase("reduced_damage_flashes")
 	v1_survey.values.erase("sound_test_reduced_motion")
 	check(Preferences.new().from_dict(v1_survey),"legitimate v1 with survey preserved")

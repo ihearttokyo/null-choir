@@ -158,7 +158,7 @@ func run() -> void:
 	await physics_frame
 	check(game.red_door == null and game.playing and game.level != null and game.state.level_index == 0,"Handoff failed to start Intake")
 	check(not FileAccess.file_exists(game.progress_path),"Opening handoff unexpectedly saved")
-	check(game.message.contains("MARA") and game.hud.visible,"Normal HUD and rescue cue must survive the handoff")
+	check(game.message == game.FieldRadio.briefing(0) and game.message.contains("both seals") and game.message.contains("MARA") and game.hud.visible,"Normal HUD and rescue cue must survive the handoff")
 	check(game.music.playback_context == "campaign" and game.music.player.stream.resource_path == game.music.level_tracks[0],"Opening did not hand off to the unchanged Intake score")
 	game.show_title()
 	game.state.level_index = 1
@@ -175,7 +175,7 @@ func run() -> void:
 	check(game.red_door == null and paused and game.level == null,"Abandon left prologue running")
 	game.music.stop()
 	game.effects.stop()
-	await create_timer(0.16,true,false,true).timeout
+	await preload("res://tests/wall_clock_wait.gd").seconds(self,0.18)
 	game.queue_free()
 	await process_frame
 	if not failed: print("PASS Red Door: native movement, ramp, contextual radio/breaker, reveal, pause, first threat, Intake handoff and save isolation")
