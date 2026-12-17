@@ -8,6 +8,23 @@ Original single-player cosmic-horror FPS for Apple Silicon Macs. Godot presents 
 
 [![NULL CHOIR: an occupied cathedral-city held by vast restraints above an abyss](https://raw.githubusercontent.com/ihearttokyo/null-choir/73a9990096ae6dc0b9f0c4c81f2a856ae88d2601/game/assets/art/title/pro-series-v2.jpg)](https://null-choir.jaymoney.chatgpt.site)
 
+[Download Null Choir v0.100 for Apple Silicon](https://github.com/ihearttokyo/null-choir/releases/download/v0.100/Null-Choir-v0.100.zip). Requires macOS 14 or newer. This is a work-in-progress preview. The Developer ID-signed, Apple-notarized and stapled app passed Gatekeeper and packed-resource checks. Keep system security protections enabled.
+
+Archive size: **281,427,586 bytes** · SHA-256: `1ff5c19812e0a8aeeac3b6f10b4129003cd012afe4cbe6193326656707094d48`
+
+PCK SHA-256: `93962a81dea03c31effe5c3d3cd17c3919d8c83f63dd07d1a7fe237fa5f89784`
+
+[Exact export source](https://github.com/ihearttokyo/null-choir/tree/47f066fdb44e0e4d743226129a5b603ffc6e5990/game) · [v0.100 release details](docs/releases/v0.100.md)
+
+### The Return Line
+
+- Look for the rings on the two seal bearers. They're tougher now. If you kill one away from its post, the compass leads back to the fallen seal.
+- The pistol and repeater share Rivets. Tap the Scattergun for one shell or hold through the next cycle for two. Pickup receipts distinguish rounds you took from rounds still on the floor.
+- Tab opens the corner map. J pauses the action to read copied records. If the floor goes live when you take one, get clear first.
+- Continue restores saved weapon unlocks and chapter handoffs. The exported game data reopened 78 test saves. The lowest 1% low in 18 short native opening and chapter-entry checks was 30.40 fps, not a sustained benchmark.
+
+### v0.099 rollback and verification
+
 [Download Null Choir v0.099 for Apple Silicon](https://github.com/ihearttokyo/null-choir/releases/download/v0.099/Null-Choir-v0.099.zip). **A work-in-progress update, not a completed campaign.** Requires macOS 14 or newer. Developer ID-signed, Apple-notarized and stapled; packed-resource checks and Gatekeeper passed on the release Mac. Keep system security protections enabled.
 
 Archive size: **297,709,696 bytes** · SHA-256: `0d04b4c2a6f5cca3617bd1d80fcc1843c9cb28c78bfa058f64ea1a375d885b09`
@@ -123,7 +140,7 @@ This is a work-in-progress update, not a completed Alpha 4 or full-goal release.
 
 **Development roadmap:** [Major feature priorities and current work](docs/MAJOR-FEATURE-PRIORITIES.md). This is the maintained backlog and acceptance/release register. Agents and contributors start with [AGENTS.md](AGENTS.md); the roadmap distinguishes delivered features from prototypes, local candidates and unfinished requirements.
 
-**Current release: Null Choir v0.099.** The exact package and shipping source snapshot are linked above. Source and feature-evidence details are in the release notes; matching package qualification is recorded separately. This remains a work-in-progress game: full-campaign balance, human play and sustained performance are not certified.
+**Current release: Null Choir v0.100.** The exact package and shipping source snapshot are linked above. Source and feature-evidence details are in the release notes; matching package qualification is recorded separately. This remains a work-in-progress game: full-campaign balance, human play and sustained performance are not certified.
 
 The source contains eight authored maps, offline selected Suno recordings, finite sprite-aware combat and saved campaign recovery. The retained Preview 06.1 release introduced the forward-aiming native Rivet Pistol and live Pixel Music Garden; v0.097 retains them, Preview 06's eight gate assemblies, chapter art and the Ossuary crossing. Original authoring sources and earlier assets remain preserved; the broader campaign and art roadmap remain in progress.
 
@@ -139,7 +156,7 @@ Open `game/project.godot` in Godot 4.7.2, or run:
 godot --path game
 ```
 
-WASD moves, mouse looks, left click fires, **E** opens doors and other contextual interactables, Q/Tab cycles acquired weapons, 1–6 selects them, and Escape pauses. **Walk over defeated enemies' equipment drops and earned seals to collect them; E is not item collection. Press Space at a usable nearby healing machine** to spend its finite stock. Gamepad defaults use left/right sticks, right trigger, A and shoulder buttons; X uses healing machinery. Settings includes sensitivity, separate music/effects gains, optional motion effects and native control rebinding. Save-and-title/quit preserve the session if saving fails and offer an explicit discard choice.
+WASD moves, mouse looks, left click fires, **E** opens doors and other contextual interactables, Q/R cycles acquired weapons, Tab toggles the corner map, J opens recovered records, 1–6 selects them, and Escape pauses. **Walk over defeated enemies' equipment drops and earned seals to collect them; E is not item collection. Press Space at a usable nearby healing machine** to spend its finite stock. Gamepad defaults use left/right sticks, right trigger, A and shoulder buttons; X uses healing machinery. Settings includes sensitivity, separate music/effects gains, optional motion effects and native control rebinding. Save-and-title/quit preserve the session if saving fails and offer an explicit discard choice.
 
 With Python 3.11 or newer, matching Godot 4.7.2 Mac export templates, Xcode and Apple's Metal Toolchain installed:
 

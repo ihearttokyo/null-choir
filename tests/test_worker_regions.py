@@ -66,6 +66,12 @@ def ordinary_transaction_with_exact_death_hook(text):
         raise AssertionError('Follow-through must follow a committed death and precede the seal handoff')
     # Restore only the exact approved addition. Unknown target/collision edits
     # must still reach, and fail, the unchanged frozen hash.
+    # Death and stagger must both cancel the committed phase together with the variant.
+    reset = '\n\t\t_committed_variant = -1'
+    phase = '\n\t\t_committed_phase = -1'
+    if body.count(reset + phase + '\n\t\t_released = false') != 2 or body.count(phase) != 2:
+        raise AssertionError('Both attack cancellations must clear the committed phase')
+    body = body.replace(reset + phase, reset)
     body = body.replace(TARGET_MEMORY, OLD_TARGET_ASSIGNMENT, 1)
     for exact in [NURSERY_WINDOW, FINITE_DEATH_HOOK, FOLLOW_THROUGH, hook, vent]:
         body = body.replace(exact, '', 1)
@@ -181,6 +187,15 @@ class WorkerRegionContract(unittest.TestCase):
     def test_ordinary_damage_transaction_preserved(self):
         modified = ordinary_transaction_with_exact_death_hook((ROOT/'game/scripts/enemy.gd').read_text())
         self.assertEqual(regions.digest(modified.rstrip().encode()), "c6daf26f01abfee086a8abe10e65a8e63148048f0630c0a8e3144e9e48915b9c")
+
+    def test_both_phase_cancellations_are_required(self):
+        source = (ROOT/'game/scripts/enemy.gd').read_text()
+        start, body = source.split('func take_damage(', 1)
+        for end in (False, True):
+            split = body.rsplit if end else body.split
+            altered = ''.join(split('\n\t\t_committed_phase = -1', 1))
+            with self.assertRaises(AssertionError):
+                ordinary_transaction_with_exact_death_hook(start + 'func take_damage(' + altered)
 
     def test_only_exact_recorded_death_hook_is_compatible(self):
         source = (ROOT/'game/scripts/enemy.gd').read_text()

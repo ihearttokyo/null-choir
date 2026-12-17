@@ -2,7 +2,7 @@
 
 The view uses candidate artwork, authoring tools, manifests, and tests. Only the
 enumerated preview gameplay seams come from the immutable v0.099 checkout.
-The strict release verifier is unmodified and must reject the live preview.
+The v0.099 verifier must reject later sources. v0.100 has a separate native receipt.
 """
 import argparse
 import hashlib
@@ -56,21 +56,45 @@ def prepare(original, destination):
     if observed == expected:
         verifier.qualify(ROOT)
         return ROOT
-    if observed - expected != PREVIEW_ADDITIONS or expected - observed:
+    generation100 = 'game/scripts/field_radio.gd' in observed
+    additions = PREVIEW_ADDITIONS
+    replacements = PREVIEW_REPLACEMENTS
+    rejection = "Exact admitted current99 production runtime script membership required"
+    if generation100:
+        # Validate current consumers BEFORE building the independent historical fixture.
+        from test_art_consumers_v0100 import verify
+        verify(ROOT)
+        additions = additions | {"game/scripts/field_radio.gd"}
+        replacements = replacements | {
+            "game/scripts/build_info.gd", "game/scripts/descent_map.gd",
+            "game/scripts/narrative.gd", "game/project.godot", "game/export_presets.cfg",
+        }
+        rejection = "Unsupported or malformed art-consumer build generation"
+        print("Verified current v0.100 runtime and 326-frame receipt. Testing v0.099 separately.")
+    else:
+        for path, expected_sha in PREVIEW_INPUT_SHA256.items():
+            if digest(verifier.read_resident(ROOT, path)) != expected_sha:
+                raise ValueError("Reviewed preview source drift; current art consumer review required: " + path)
+    if observed - expected != additions or expected - observed:
         raise ValueError("New or missing art consumer scripts require a current source review")
-    for path, expected_sha in PREVIEW_INPUT_SHA256.items():
-        if digest(verifier.read_resident(ROOT, path)) != expected_sha:
-            raise ValueError("Reviewed preview source drift; current art consumer review required: " + path)
     try:
         verifier.qualify(ROOT)
     except ValueError as error:
-        if str(error) != "Exact admitted current99 production runtime script membership required":
+        if str(error) != rejection:
             raise
     else:
         raise ValueError("Release verifier unexpectedly qualified the gameplay preview")
     retained97 = verifier._public97_json(ROOT, verifier.PUBLIC97_BINDINGS["tracked_game"])
-    for path in PREVIEW_REPLACEMENTS:
-        qualified = verifier.read_resident(original, path)
+    historical = {}
+    for path in replacements:
+        if path in {"game/project.godot", "game/export_presets.cfg"}:
+            # These two version-only changes aren't in the CI sparse checkout.
+            # Reconstruct in memory and require an exact pinned v0.099 match below.
+            qualified = verifier.read_resident(ROOT, path).replace(b'0.100', b'0.099')
+            qualified = qualified.replace(b'application/version="100"', b'application/version="99"')
+        else:
+            qualified = verifier.read_resident(original, path)
+        historical[path] = qualified
         row = contract["current_sources"].get(path) or retained97[path]
         if len(qualified) != row["bytes"] or digest(qualified) != row["sha256"]:
             raise ValueError("The named release input is not the original qualified source: " + path)
@@ -82,15 +106,15 @@ def prepare(original, destination):
         def ignore(directory, names):
             folder = Path(directory).relative_to(ROOT)
             return [name for name in names if name in EXCLUDED or
-                    (folder / name).as_posix() in PREVIEW_ADDITIONS | PREVIEW_REPLACEMENTS]
+                    (folder / name).as_posix() in additions | replacements]
         if entry.is_dir():
             shutil.copytree(entry, destination / entry.name, symlinks=True, ignore=ignore)
         elif entry.is_symlink():
             (destination / entry.name).symlink_to(os.readlink(entry))
         else:
             shutil.copy2(entry, destination / entry.name)
-    for path in PREVIEW_REPLACEMENTS:
-        (destination / path).write_bytes(verifier.read_resident(original, path))
+    for path, data in historical.items():
+        (destination / path).write_bytes(data)
     return destination
 
 

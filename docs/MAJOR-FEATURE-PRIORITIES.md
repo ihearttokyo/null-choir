@@ -2,9 +2,7 @@
 
 Updated: 18 December 2026 (JST)
 
-**Current work: v0.100 — The Return Line, local Mac candidate only.** [Audit, controls and evidence](v0.100-local-audit.md). The [Pressure and Purpose experiment](PRESSURE-AND-PURPOSE-EXPERIMENT.md) merged as [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0a`. It was not a release. v0.099 remains the public version.
-
-The local Goal covers a first-launch-to-endings audit and a playable next build, not publication. Preserve the separate campaign checkpoint. Do not infer permission to install, push, merge, run CI, use paid services, change the Site or send messages.
+**v0.100 — [The Return Line](releases/v0.100.md).** [Audit, controls and evidence](v0.100-local-audit.md). This update includes [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0a`, and fixes since that preview. Preserve the separate campaign checkpoint. The 18 December request adds publication, the existing Site and an Angus notification. It does not authorize unrelated merges, installation, paid services or CI triggers.
 
 ## Deferred campaign Goal (preserved)
 
@@ -27,7 +25,7 @@ Deliver NULL CHOIR's remaining major upgrades through coherent v0.xxx releases: 
 
 - **Red Door opening (2 December pre-release record):** [playable New Campaign prologue](RED-DOOR.md) establishes a rescue before Intake, with a decoy door, contextual controls and a threat on the return. Mara’s rescue now pays off at the Intake intermission, and her warning about a forged work order gives the player a reason to go to the Foundry. It layers ahead of the existing candidate without altering the accepted Intake maps or saved campaigns. Native test/capture evidence is separate from human comprehension, feature acceptance and packaged delivery. That pre-release evidence alone did not close the delivery gates; see the v0.099 delivery record above.
 
-- **Available now:** v0.099. Accepted automatic fast movement (no slow-walk modifier), clearer threats and stronger pursuit remain frozen.
+- **Available now:** v0.100. Accepted automatic fast movement (no slow-walk modifier), clearer threats and stronger pursuit remain frozen.
 - **Passing bounded work:** Intake's physical bell/heart reveals, persistent machinery state, save migration/Continue and reduced-motion behavior; actual moving route evidence; source-grounded wheel-room/siphon-turn lighting correction. Preserve these passing scopes—do not reopen them for polish.
 - **Artwork now frozen:** V16 passes independent whole-preview/native-detail craft review after continuous tissue, distinct bone/metal finishes and a localized heart key. The final native8192×4608 PNG/EXR passes full decode, native-detail and seam review; the compact illustration passes actual in-game UI review. Broader P02/P03 acceptance remains open. Earlier technically valid but rejected art remains retained as development evidence.
 - **Next work:** see the local v0.100 assignment below. Retain the qualified v0.099 release. The v0.099 release is not overall P02/P03 acceptance.
@@ -50,18 +48,18 @@ This tracked Markdown file is the source of truth for **what to do next and what
 4. Update the current work item and acceptance/release row when implementation, evidence, blockers or delivery changes. Retain failed evidence and distinguish unrun checks.
 5. Independently accept, freeze and deliver the coherent increment; only then check off its delivered scope and move forward. Do not create a new planning document as a substitute for implementation.
 
-## Current baseline
+## v0.099 baseline and rollback
 
-- Public qualified release: [Null Choir v0.099 — The Red Door](https://github.com/ihearttokyo/null-choir/releases/tag/v0.099). Developer ID-signed, notarized, stapled and packed-resource tested; anonymous public ZIP download matches the verified bytes. The release does not complete the broader Goal.
+- Previous public release: [Null Choir v0.099 — The Red Door](https://github.com/ihearttokyo/null-choir/releases/tag/v0.099). Developer ID-signed, notarized, stapled and packed-resource tested; anonymous public ZIP download matches the verified bytes. The release does not complete the broader Goal.
 - Exact export source: `77a80921c510e627f4abdf3825ae978234651c3b`; [archive and PCK identities](releases/v0.099.md). [PR #118](https://github.com/ihearttokyo/null-choir/pull/118) merged at `30c8eec7875d819a842ef9caaffc7bd51473c901`; its later test and evidence changes do not alter the export inputs.
 - Canonical working repository: `/Volumes/Backup (Biz)/Null Choir/repository`.
-- [Same existing Site](https://null-choir.jaymoney.chatgpt.site/) is public at **version 16**, source `0ce183b455a796eba7f66ea6656c8f6da7d8456c`. Live HTTP returned the v0.099 link and exact archive checksum. This is not browser-pixel QA.
+- [Same existing Site](https://null-choir.jaymoney.chatgpt.site/) was verified for v0.099 at **version 16**, source `0ce183b455a796eba7f66ea6656c8f6da7d8456c`. Live HTTP returned the v0.099 link and exact archive checksum. This is not browser-pixel QA.
 - [v0.097 rollback and historical release evidence](releases/v0.097.md) remain unchanged.
 - v0.096 and all earlier rollback archives, original art/audio, editable work and user saves remain retained. Project work remains on the external drive with compatibility links.
 
-## Current assignment — local v0.100
+## Current assignment — v0.100 publication
 
-Integration owner: NULL CHOIR main thread. Use branch `local/v0100-audit` in the SSD linked checkout `work/v0100-audit`, game source `47f066fdb44e0e4d743226129a5b603ffc6e5990`. The original checkout retains separate edits. Evidence: SSD `work/v0100-proof/`, not tracked. [See coverage by priority](v0.100-local-audit.md). Use the rebuilt local app in `work/v0100-proof/recovery/`. The earlier `local/` build can reject a saved Scattergun unlock. Three fresh scripted Merciful campaigns covered both seal orders and both endings. Independent review passed the scoped local build. Follow-up: the exported pack under headless Godot reopened all 48 source-run saves plus 30 new ones. It reached the ending on Merciful. The first Relentless and Terminal runs ended in deaths, not clears. P09 blocked: the background preflight stopped before gameplay. Next: [run the 18-workload Mac check](v0.100-local-audit.md#remaining-frame-check-on-the-mac), inspect the captured evidence and obtain independent performance review. Do not infer performance or human acceptance from campaign success.
+Integration owner: NULL CHOIR main thread. Use branch `local/v0100-audit` in the SSD linked checkout `work/v0100-audit`, game source `47f066fdb44e0e4d743226129a5b603ffc6e5990`. The original checkout retains separate edits. Evidence: SSD `work/v0100-proof/`, not tracked. [See coverage by priority](v0.100-local-audit.md). Use the signed archive in `work/v0100-proof/distribution/`. The earlier `local/` build can reject a saved Scattergun unlock. Three fresh scripted Merciful campaigns covered both seal orders and both endings. Independent review passed the scoped local build. Follow-up: the exported pack under headless Godot reopened all 48 source-run saves plus 30 new ones. It reached the ending on Merciful. The first Relentless and Terminal runs ended in deaths, not clears. P09 passed the [short native workload and independent review](v0.100-local-audit.md#native-frame-result). P10: signed, notarized, stapled and verified after extraction. The tag identifies this release separately from main. Confirm public download and Site before notification; never resend without checking delivery.
 
 ## Historical assignment — major creative consultation and music completion
 
@@ -219,14 +217,14 @@ Seven aesthetic directions: Christian, Buddhist, Shinto, Islamic, Hindu, Jewish 
 
 - [x] Local non-ray-traced practical illumination and dark negative space are delivered foundations.
 - [ ] Keep threats, navigation, machinery, loot, healing and attack tells readable without blanket ambient fill. Qualify P01's ordinary-actor fix and overlapping lights at actual640×360.
-- [ ] Meet the [v0.099 performance standard](FRAME-TIME-STANDARD.md): independently ≥9.5/10 unrounded and ≥30 fps 1% low across the shipping workload, without material regressions. Retain the earlier 80% comparison as research.
+- [x] For the v0.100 short entry workloads, meet the [v0.099 performance standard](FRAME-TIME-STANDARD.md): independently ≥9.5/10 unrounded and ≥30 fps 1% low across the shipping workload, without material regressions. Retain the earlier 80% comparison as research.
 - [ ] Measure relevant frame cadence, memory and load behavior on native hardware after affected changes. Do not infer sustained FPS from headless, fixed-clock, static or screenshot checks.
 - [ ] Keep human physical-input feel, listening and first-play pacing explicitly separate from automated evidence. Seek/record human evidence where needed without blocking unrelated qualified increments.
 - [ ] Preserve fresh memory/disk admission, serialized heavy native/render/build jobs and unrelated app/window states. Blender runs background CLI only. No paid/account/runner fallback or resumed unrelated retrieval holds.
 
 ## [ ] P10 — Coherent releases, actual builds and matching README/Site
 
-**Status: v0.096 retained; v0.097 package, same Site and integration/owner handoff completed. Subsequent upgrades remain unfinished. Applies to every accepted major increment.**
+**The v0.100 archive is verified. The remaining checklist applies to every release; signing alone never establishes public delivery.**
 
 For each major release:
 
@@ -246,8 +244,8 @@ Add one row per coherent major block; retain links to exact evidence. Mark a par
 | Block | State | Exact source / evidence | Next action |
 |---|---|---|---|
 | P04/P07/P08 Pressure and Purpose | Merged source preview | [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0ab15fb746b9acc054bf715a9f336897eba` | Preserve as local comparison baseline |
-| P04/P07/P08 The Return Line; P01/P09/P10 checks | Local v0.100 only; not a release | `47f066f`, [local audit and evidence index](v0.100-local-audit.md); independent scoped pass, both scripted endings and 78 exported-data Continue checks (32 of these saves independently reviewed on source) | Shipping frame gate and human play/listening still open |
-| v0.099 The Red Door | Delivered, scoped | [Verified release](releases/v0.099.md) | Keep as public version |
+| P04/P07/P08 The Return Line; P01/P09/P10 checks | [v0.100](releases/v0.100.md), scoped preview | `47f066f`, [local audit and evidence index](v0.100-local-audit.md); independent scoped pass, both scripted endings and 78 exported-data Continue checks (32 of these saves independently reviewed on source) | Short frame gate passed. Human play/listening still open |
+| v0.099 The Red Door | Delivered, scoped | [Verified release](releases/v0.099.md) | Keep as rollback |
 | v0.096 accepted foundations | Delivered; scoped, not whole Goal | [Release notes](releases/v0.096.md); [retained public release](https://github.com/ihearttokyo/null-choir/releases/tag/v0.096) | Preserve; reopen only demonstrated affected regressions |
 | v0.097 readable pursuit / automatic fast movement | Independently accepted; package and same Site published; frozen | `e8f2de5c4728938632552813de84703885145486`; external `work/behavior-checks/`; [candidate notes](POST-V0096-PLAYER-FIXES.md) | Handoff completed; preserve frozen P01; never infer notification resend authority |
 |16-apparatus machinery tranche | Staged; unaccepted, not integrated | External `work/local-lead-20261029/chapter-consequences/` | Recheck exact candidate and qualify real world/route consequences before promotion |
