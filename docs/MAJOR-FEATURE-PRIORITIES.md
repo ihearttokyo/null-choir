@@ -61,7 +61,7 @@ This tracked Markdown file is the source of truth for **what to do next and what
 
 ## Current assignment — local v0.100
 
-Integration owner: NULL CHOIR main thread. Use branch `local/v0100-audit` in the SSD linked checkout `work/v0100-audit`, game source `473886b2ebea79c928a59bde1f5ebe8858c72d15`. The original checkout retains separate edits. Evidence: SSD `work/v0100-proof/`, not tracked. [See coverage by priority](v0.100-local-audit.md). Next: close the earned-play gap with a current campaign driver and measure foreground frame pacing only under suitable window authority. Do not promote the staged route or headless package checks to those results.
+Integration owner: NULL CHOIR main thread. Use branch `local/v0100-audit` in the SSD linked checkout `work/v0100-audit`, game source `47f066fdb44e0e4d743226129a5b603ffc6e5990`. The original checkout retains separate edits. Evidence: SSD `work/v0100-proof/`, not tracked. [See coverage by priority](v0.100-local-audit.md). Use the rebuilt local app in `work/v0100-proof/recovery/`. The earlier `local/` build can reject a saved Scattergun unlock. Three fresh scripted Merciful campaigns covered both seal orders and both endings. Continue reopened all 48 checkpoint and chapter-end files. Independent review passed the scoped local build. Next: qualify the 18 normal-window frame workloads under suitable window authority. The background preflight stopped before gameplay. Do not infer performance or human acceptance from campaign success.
 
 ## Historical assignment — major creative consultation and music completion
 
@@ -206,7 +206,7 @@ Seven aesthetic directions: Christian, Buddhist, Shinto, Islamic, Hindu, Jewish 
 
 **Status: campaign systems and retained completion runs exist; complete current-context qualification partial.**
 
-- [x] Eight maps, progression, checkpoint/save/Continue, optional records and two endings exist. Retained earned runs cover bounded earlier campaign combinations, not every current route/difficulty.
+- [x] Eight maps, progression, checkpoint/save/Continue, optional records and two endings exist. Local v0.100 earned both endings with live AI and finite stock in scripted Merciful runs. This does not establish every route/difficulty or human playability.
 - [ ] Reconcile real current route continuity, including old Blood/Return concerns only if current evidence still reproduces them.
 - [ ] Validate earned campaign traversal, checkpoint restoration, death/restart, save failure, Continue, lore ownership and ending selection on the current release composite.
 - [ ] Preserve existing saves, all resource envelopes, finite grants/depletion and legacy migration. Reject malformed state atomically without corrupting current progress or user files.
@@ -246,7 +246,7 @@ Add one row per coherent major block; retain links to exact evidence. Mark a par
 | Block | State | Exact source / evidence | Next action |
 |---|---|---|---|
 | P04/P07/P08 Pressure and Purpose | Merged source preview | [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0ab15fb746b9acc054bf715a9f336897eba` | Preserve as local comparison baseline |
-| P04/P07/P08 The Return Line; P01/P09/P10 checks | Local v0.100 only; not a release | `473886b`, [local audit and evidence index](v0.100-local-audit.md) | Earned play, listening and shipping frame qualification remain open |
+| P04/P07/P08 The Return Line; P01/P09/P10 checks | Local v0.100 only; not a release | `47f066f`, [local audit and evidence index](v0.100-local-audit.md); independent scoped pass, both scripted endings and 48 Continue checks (32 independently reviewed) | Shipping frame gate and human play/listening still open |
 | v0.099 The Red Door | Delivered, scoped | [Verified release](releases/v0.099.md) | Keep as public version |
 | v0.096 accepted foundations | Delivered; scoped, not whole Goal | [Release notes](releases/v0.096.md); [retained public release](https://github.com/ihearttokyo/null-choir/releases/tag/v0.096) | Preserve; reopen only demonstrated affected regressions |
 | v0.097 readable pursuit / automatic fast movement | Independently accepted; package and same Site published; frozen | `e8f2de5c4728938632552813de84703885145486`; external `work/behavior-checks/`; [candidate notes](POST-V0096-PLAYER-FIXES.md) | Handoff completed; preserve frozen P01; never infer notification resend authority |
