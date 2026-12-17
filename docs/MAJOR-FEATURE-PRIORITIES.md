@@ -1,12 +1,12 @@
 # NULL CHOIR — Major Feature Priorities
 
-Updated: 3 December 2026 (JST)
+Updated: 18 December 2026 (JST)
 
-This is the working checklist for the native Goal. Read it first, execute the highest-priority unfinished major block, and update its status and evidence as work progresses. Preserve accepted work; do not restart completed features or replace implementation with repeated planning.
+**Current work: v0.100 — The Return Line, local Mac candidate only.** [Audit, controls and evidence](v0.100-local-audit.md). The [Pressure and Purpose experiment](PRESSURE-AND-PURPOSE-EXPERIMENT.md) merged as [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0a`. It was not a release. v0.099 remains the public version.
 
-> **Goal set aside for one experiment.** The checklist and release register below are retained. The active [Pressure and Purpose experiment](PRESSURE-AND-PURPOSE-EXPERIMENT.md) is a draft-only trial, not completion or replacement of this roadmap.
+The active local Goal covers a first-launch-to-endings audit and a playable next build, not publication. Preserve the separate campaign checkpoint. Do not infer permission to install, push, merge, run CI, use paid services, change the Site or send messages.
 
-## Goal
+## Deferred campaign Goal (preserved)
 
 Deliver NULL CHOIR's remaining major upgrades through coherent v0.xxx releases: high-quality coherent title/chapter/runtime artwork with genuine native8K/editable masters; eight distinctive vertical levels with two exploration loops, seven tradition-inspired structures and two unique hero set pieces per level, meaningful routes/hazards/discoveries/revelations; in-game illustrated connected progression/interludes; rich live 1995-era pixel music artwork and accessible controls; the selected offline Suno soundtrack in its intended campaign/title/progression roles; differentiated weapon/projectile capabilities and scarcity, enemy/boss/difficulty/anatomical consequences and responsive combat; complete campaign continuity, checkpoints/save/Continue/lore/endings; and matching README/existing Site/released builds for every major upgrade. Reconcile delivered/partial/missing, preserve accepted work, prioritize genuinely major improvements, independently accept each feature at at least 9.2/10 unrounded, freeze it and deliver.
 
@@ -30,7 +30,7 @@ Deliver NULL CHOIR's remaining major upgrades through coherent v0.xxx releases: 
 - **Available now:** v0.099. Accepted automatic fast movement (no slow-walk modifier), clearer threats and stronger pursuit remain frozen.
 - **Passing bounded work:** Intake's physical bell/heart reveals, persistent machinery state, save migration/Continue and reduced-motion behavior; actual moving route evidence; source-grounded wheel-room/siphon-turn lighting correction. Preserve these passing scopes—do not reopen them for polish.
 - **Artwork now frozen:** V16 passes independent whole-preview/native-detail craft review after continuous tissue, distinct bone/metal finishes and a localized heart key. The final native8192×4608 PNG/EXR passes full decode, native-detail and seam review; the compact illustration passes actual in-game UI review. Broader P02/P03 acceptance remains open. Earlier technically valid but rejected art remains retained as development evidence.
-- **Next work:** retain the qualified v0.099 release and continue the next major priority only under the current Goal state. The v0.099 release is not overall P02/P03 acceptance.
+- **Next work:** see the local v0.100 assignment below. Retain the qualified v0.099 release. The v0.099 release is not overall P02/P03 acceptance.
 
 ## Where work lives
 
@@ -59,7 +59,11 @@ This tracked Markdown file is the source of truth for **what to do next and what
 - [v0.097 rollback and historical release evidence](releases/v0.097.md) remain unchanged.
 - v0.096 and all earlier rollback archives, original art/audio, editable work and user saves remain retained. Project work remains on the external drive with compatibility links.
 
-## Current assignment — major creative consultation and music completion
+## Current assignment — local v0.100
+
+Integration owner: NULL CHOIR main thread. Use branch `local/v0100-audit` in the SSD linked checkout `work/v0100-audit`, game source `473886b2ebea79c928a59bde1f5ebe8858c72d15`. The original checkout retains separate edits. Evidence: SSD `work/v0100-proof/`, not tracked. [See coverage by priority](v0.100-local-audit.md). Next: close the earned-play gap with a current campaign driver and measure foreground frame pacing only under suitable window authority. Do not promote the staged route or headless package checks to those results.
+
+## Historical assignment — major creative consultation and music completion
 
 Jared's2November direction supersedes the historical v0.097-only stop for this scoped work: consolidate the big art/world/remaining production questions into one deep Pro consultation; finish **P05/P06** rather than inventing cosmetic additions; defer minor bug-fixing/ground-detail polish. Preserve essential correctness, accepted assets and original recordings.
 
@@ -91,10 +95,10 @@ Two editable Intake scene candidates and actual 1280×720 CPU previews are retai
 
 On authorized resumption, reassess the structural composition and craft before another bounded preview; do not scale a rejected preview to 8K or replace accepted runtime paintings. Preserve the selected references, original sources, both rejected candidates and their receipts.
 
-## Execution order
+## Deferred campaign execution order (historical, not current authority)
 
 1. **P01 is accepted and published as v0.097.** Its merge/notification/pause handoff is complete. Preserve the frozen increment.
-2. **Under the2November assignment**, submit the single consultation and start **Intake P02/P03** as the next coherent major art/world block; retain P05/P06 remaining qualification without letting it stall the creative upgrade. Choose from actual source and rendered evidence, not catalog counts. Preserve the staged machinery work until it can meet its own contract.
+2. **Under the November assignment**, retain the completed consultation and continue **Intake P02/P03** as the next coherent major art/world block; retain P05/P06 remaining qualification without letting it stall the creative upgrade. Choose from actual source and rendered evidence, not catalog counts. Preserve the staged machinery work until it can meet its own contract.
 3. Close substantive gaps in **P04–P08**, reusing delivered foundations and unaffected evidence.
 4. Apply **P09 and P10** to every affected increment. Deliver each accepted major block, then continue to the next; do not endlessly polish a passing feature.
 
@@ -241,6 +245,9 @@ Add one row per coherent major block; retain links to exact evidence. Mark a par
 
 | Block | State | Exact source / evidence | Next action |
 |---|---|---|---|
+| P04/P07/P08 Pressure and Purpose | Merged source preview | [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0ab15fb746b9acc054bf715a9f336897eba` | Preserve as local comparison baseline |
+| P04/P07/P08 The Return Line; P01/P09/P10 checks | Local v0.100 only; not a release | `473886b`, [local audit and evidence index](v0.100-local-audit.md) | Earned play, listening and shipping frame qualification remain open |
+| v0.099 The Red Door | Delivered, scoped | [Verified release](releases/v0.099.md) | Keep as public version |
 | v0.096 accepted foundations | Delivered; scoped, not whole Goal | [Release notes](releases/v0.096.md); [retained public release](https://github.com/ihearttokyo/null-choir/releases/tag/v0.096) | Preserve; reopen only demonstrated affected regressions |
 | v0.097 readable pursuit / automatic fast movement | Independently accepted; package and same Site published; frozen | `e8f2de5c4728938632552813de84703885145486`; external `work/behavior-checks/`; [candidate notes](POST-V0096-PLAYER-FIXES.md) | Handoff completed; preserve frozen P01; never infer notification resend authority |
 |16-apparatus machinery tranche | Staged; unaccepted, not integrated | External `work/local-lead-20261029/chapter-consequences/` | Recheck exact candidate and qualify real world/route consequences before promotion |
