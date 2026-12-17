@@ -213,6 +213,9 @@ func from_dict(data: Dictionary) -> bool:
 	saved_start = data.level_start
 	var snapshots = [data,saved_checkpoint,saved_start]
 	for snapshot in snapshots:
+		# JSON decodes numeric IDs as floats. Array membership is type-sensitive:
+		# validate first, then normalize our private copies before checking claims.
+		snapshot.owned_weapons = snapshot.owned_weapons.map(func(id): return int(id))
 		# Slot 3 used to be a separate Sawtooth reserve. Fold it into the shared
 		# slot-1 pool once; zeroing the old slot makes repeated loads idempotent.
 		snapshot["ammo"] = AmmoPools.canonical_reserves(snapshot.ammo)

@@ -189,6 +189,7 @@ func unlock_receipt_case() -> void:
 	state.earned_supply=Supply.defeated(state,layout,1,grant.carrier,layout.world_position(grant.recovery_cell))
 	var before: Dictionary=state.duplicate(true)
 	var after: Dictionary=Supply.collect(before,layout,1,grant.id)
+	unlock_save_case(after,grant)
 	var receipt: Dictionary=Supply.collection_receipt(before,after,layout,grant.id)
 	check(receipt.get("kind","")=="unlock" and int(receipt.get("weapon",-1))==int(grant.weapon)
 		and bool(receipt.get("unlocked",false)),"collection receipt identifies the exact newly unlocked weapon")
@@ -200,6 +201,29 @@ func unlock_receipt_case() -> void:
 	check(runtime.pickup_receipt(game)=="UNLOCKED: SCATTERGUN","unlock receipt displays the exact weapon name")
 	game.level.free();game.player.free()
 	bundled_unlock_receipt_case()
+
+func unlock_save_case(after: Dictionary, grant: Dictionary) -> void:
+	# Exercise actual JSON numbers in each envelope independently. The player
+	# may switch back to the pistol before saving; ownership must still hold.
+	for field in ["current","checkpoint","level_start"]:
+		var doc: Dictionary = campaign(2).to_dict()
+		var envelope: Dictionary = doc if field=="current" else doc[field]
+		envelope.merge(after.duplicate(true),true)
+		envelope.weapon=1
+		var restored = Campaign.new()
+		if not check(restored.from_dict(doc),"pre-serialization unlock "+field): continue
+		var decoded: Dictionary = JSON.parse_string(JSON.stringify(doc,"",true,true))
+		var previous := var_to_bytes(decoded)
+		if not check(restored.from_dict(decoded),"JSON unlock membership "+field): continue
+		check(previous==var_to_bytes(decoded),"loader leaves caller unmodified "+field)
+		var saved: Dictionary = restored.to_dict()
+		var target: Dictionary = saved if field=="current" else saved[field]
+		check(int(grant.weapon) in target.owned_weapons and grant.id in target.earned_supply.loot_claimed,"unlock retained "+field)
+		for invalid in [[0,1],[0,1,2.5],[0,1,"2"],[0,1,2,2.0]]:
+			var copy: Dictionary = decoded.duplicate(true)
+			var changed: Dictionary = copy if field=="current" else copy[field]
+			changed.owned_weapons=invalid
+			check(not restored.from_dict(copy) and restored.to_dict()==saved,"invalid claim rejected atomically "+field)
 
 func bundled_unlock_receipt_case() -> void:
 	var layout=Layout.new()

@@ -1773,9 +1773,15 @@ func _verify_registered_weapon(weapon: int, checks: Dictionary, key: String) -> 
 	checks[key+"_finite_ammo_conservation"]=int(state.ammo[slot])-int(old_ammo[slot])+remainder==quantity
 	checks[key+"_retired_floor_not_claimed"]=not unlock.legacy_alias in state.removed
 	checks[key+"_typed_snapshot"]=_capture_actor_state() and Campaign.new().from_dict(state.to_dict())
+	# The in-memory snapshot alone misses JSON's integer-to-float conversion.
+	var decoded = JSON.parse_string(JSON.stringify(state.to_dict(),"",true,true))
+	var reloaded = Campaign.new()
+	checks[key+"_json_unlock"] = (decoded is Dictionary and reloaded.from_dict(decoded)
+		and weapon in reloaded.owned_weapons and reloaded.weapon==weapon
+		and reloaded.ammo==state.ammo and unlock.id in reloaded.earned_supply.loot_claimed)
 	var owned_checks: Dictionary = _export_earned_checks()
 	for name in owned_checks: checks[key+"_"+name]=owned_checks[name]
-	return checks[key+"_pickup"] and checks[key+"_finite_ammo_conservation"] and checks[key+"_typed_snapshot"] and ResourceLoader.exists("res://assets/art/weapons/"+Player.WEAPONS[weapon].asset+".png")
+	return checks[key+"_pickup"] and checks[key+"_finite_ammo_conservation"] and checks[key+"_typed_snapshot"] and checks[key+"_json_unlock"] and ResourceLoader.exists("res://assets/art/weapons/"+Player.WEAPONS[weapon].asset+".png")
 
 static func _export_indexed_wall_surface_is_complete(arrays: Array, expected_corners: int) -> bool:
 	# Rendering indices enumerate triangle corners; the vertex attributes now
