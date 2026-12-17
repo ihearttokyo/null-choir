@@ -26,6 +26,15 @@ const ROUTES := [
 static func briefing(index: int) -> String:
 	return CALLS[index]
 
+static func on_entry(state) -> String:
+	if not state.seal_drops.is_empty():
+		return "LOOSE SEAL\nFollow the bearing beside the seal. Walk over it to take it."
+	if "blood" in state.keys and "ivory" in state.keys:
+		return "You have both seals."
+	if not state.keys.is_empty():
+		return routes(state.level_index,state.keys)
+	return briefing(state.level_index)
+
 static func routes(index: int, keys: Array) -> String:
 	var route: Array = ROUTES[index]
 	if "blood" in keys and "ivory" in keys: return "Both seals recovered. Head for the "+route[2]+"."

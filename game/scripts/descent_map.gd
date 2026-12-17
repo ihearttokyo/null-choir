@@ -20,5 +20,5 @@ static func overview(campaign) -> Dictionary:
 		objective = radio.routes(depth,campaign.keys)
 		if not campaign.seal_drops.is_empty():
 			objective = "A bearer fell. Follow the compass bearing beside the seal on your HUD. Walk over it to take it."
-		objective += "\n\n"+radio.briefing(depth)
+		objective += "\n\nENTRY LOG / "+radio.briefing(depth)
 	return {"rows": rows, "cleared": depth, "records": recovered, "blood": blood, "ivory": ivory, "objective": objective}

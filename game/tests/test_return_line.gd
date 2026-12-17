@@ -54,6 +54,11 @@ func exercise(index: int, reverse: bool) -> void:
 	await game.continue_campaign()
 	if not check(game.playing and game.state.level_index==index and game.message==Radio.CALLS[index],"missing chapter call on disk Continue"): return
 	await freeze()
+	if index == 3 and not reverse:
+		# Firing down the entry corridor can hit a dormant Catalogue member.
+		# Wake the squad without announcing two seals the player does not have.
+		game.activate_encounter("reliquary_catalogue")
+		check("encounter:reliquary_catalogue" in game.state.removed and game.message==Radio.CALLS[index],"early alarm must not claim both registers")
 	var view = game.hud.draw_state()
 	check(view.objective==Radio.TASKS[index] and view.seal_text.contains(Radio.ROUTES[index][0]) and view.seal_text.contains(Radio.ROUTES[index][1]),"both route landmarks")
 	var keys: Array = game.level.layout.data.interactions.filter(func(spec): return spec.has("seal_bearer"))
@@ -79,6 +84,7 @@ func exercise(index: int, reverse: bool) -> void:
 		game.show_title()
 		await game.continue_campaign()
 		if not check(game.playing and game.hud.draw_state().seal_text==line,"restored drop and route"): return
+		check(game.message.contains("Walk over") and not game.message.contains("Get both"),"Continue directs the player to the loose seal")
 		await freeze()
 		game.hud._process(0)
 		var label: Label = game.hud.labels.SealState
@@ -91,6 +97,9 @@ func exercise(index: int, reverse: bool) -> void:
 		game.player.position = game.level.layout.world_position(game.level.layout.data.spawn)
 		game.reset_supply_sweep()
 		await physics_frame
+	if index == 3 and reverse:
+		game.activate_encounter("reliquary_catalogue")
+		check(game.message=="THE COMMAND CHANNEL RECOGNIZES BOTH REGISTERS","earned cue still plays")
 	check(game.unlock_door(game.level.layout.data.doors[0].id),"gate opens after both")
 	check(game.hud.draw_state().objective=="BREAK THE RESTRAINT","warden still required")
 	print("ORDER ",index," ",keys[0].key," inventory=",game.state.ammo)

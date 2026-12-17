@@ -410,7 +410,7 @@ func start_level() -> void:
 		if "encounter:"+group.id in state.removed: level.apply_encounter_cue(group,true)
 	damage_flash = 0
 	hit_flash = 0
-	notify(FieldRadio.briefing(state.level_index),10)
+	notify(FieldRadio.on_entry(state),10)
 	if state.health <= 0:
 		show_recovery()
 		return
@@ -661,6 +661,9 @@ func activate_encounter(id: String) -> void:
 				actor.active = true
 				actor.alerted = true
 		level.apply_encounter_cue(group,false)
+		# A direct hit can wake the squad before the seal condition is met.
+		# Keep the alert and lights, but not the false unlock text or sound.
+		if not _has_keys(group.get("requires",[])): return
 		# Physics checkpoint failures must survive a later render encounter cue.
 		if message_time <= 0 or not message.begins_with("RECOVERY MEMORY ONLY: SAVE FAILED"):
 			notify(group.cue.text,5)
