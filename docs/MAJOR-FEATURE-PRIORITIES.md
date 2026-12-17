@@ -4,7 +4,7 @@ Updated: 18 December 2026 (JST)
 
 **Current work: v0.100 — The Return Line, local Mac candidate only.** [Audit, controls and evidence](v0.100-local-audit.md). The [Pressure and Purpose experiment](PRESSURE-AND-PURPOSE-EXPERIMENT.md) merged as [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0a`. It was not a release. v0.099 remains the public version.
 
-The active local Goal covers a first-launch-to-endings audit and a playable next build, not publication. Preserve the separate campaign checkpoint. Do not infer permission to install, push, merge, run CI, use paid services, change the Site or send messages.
+The local Goal covers a first-launch-to-endings audit and a playable next build, not publication. Preserve the separate campaign checkpoint. Do not infer permission to install, push, merge, run CI, use paid services, change the Site or send messages.
 
 ## Deferred campaign Goal (preserved)
 
@@ -61,7 +61,7 @@ This tracked Markdown file is the source of truth for **what to do next and what
 
 ## Current assignment — local v0.100
 
-Integration owner: NULL CHOIR main thread. Use branch `local/v0100-audit` in the SSD linked checkout `work/v0100-audit`, game source `47f066fdb44e0e4d743226129a5b603ffc6e5990`. The original checkout retains separate edits. Evidence: SSD `work/v0100-proof/`, not tracked. [See coverage by priority](v0.100-local-audit.md). Use the rebuilt local app in `work/v0100-proof/recovery/`. The earlier `local/` build can reject a saved Scattergun unlock. Three fresh scripted Merciful campaigns covered both seal orders and both endings. Independent review passed the scoped local build. Follow-up: the exported pack under headless Godot reopened all 48 source-run saves plus 30 new ones. It reached the ending on Merciful. The first Relentless and Terminal runs ended in deaths, not clears. Next: qualify the 18 normal-window frame workloads under suitable window authority. The background preflight stopped before gameplay. Do not infer performance or human acceptance from campaign success.
+Integration owner: NULL CHOIR main thread. Use branch `local/v0100-audit` in the SSD linked checkout `work/v0100-audit`, game source `47f066fdb44e0e4d743226129a5b603ffc6e5990`. The original checkout retains separate edits. Evidence: SSD `work/v0100-proof/`, not tracked. [See coverage by priority](v0.100-local-audit.md). Use the rebuilt local app in `work/v0100-proof/recovery/`. The earlier `local/` build can reject a saved Scattergun unlock. Three fresh scripted Merciful campaigns covered both seal orders and both endings. Independent review passed the scoped local build. Follow-up: the exported pack under headless Godot reopened all 48 source-run saves plus 30 new ones. It reached the ending on Merciful. The first Relentless and Terminal runs ended in deaths, not clears. P09 blocked: the background preflight stopped before gameplay. Next: [run the 18-workload Mac check](v0.100-local-audit.md#remaining-frame-check-on-the-mac), inspect the captured evidence and obtain independent performance review. Do not infer performance or human acceptance from campaign success.
 
 ## Historical assignment — major creative consultation and music completion
 
