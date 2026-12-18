@@ -2,6 +2,8 @@
 
 Updated: 18 December 2026 (JST)
 
+**v0.101 — [Tab opens the map](releases/v0.101.md).** P04/P05/P10 compatibility fix on the SSD branch `local/v0101-controls`, worktree `work/v0100-audit`, evidence in `work/v0101-proof`. A new control default requires a real pre-upgrade file, mixed remaps, conflict checks, actual input dispatch and a second launch. Fresh profiles alone missed this defect.
+
 **v0.100 — [The Return Line](releases/v0.100.md).** [Audit, controls and evidence](v0.100-local-audit.md). This update includes [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0a`, and fixes since that preview. Preserve the separate campaign checkpoint. The 18 December request adds publication, the existing Site and an Angus notification. The later installation instruction applies to each release (P10). No unrelated merges, paid services or CI triggers.
 
 ## Deferred campaign Goal (preserved)
@@ -27,7 +29,7 @@ Deliver NULL CHOIR's remaining major upgrades through coherent v0.xxx releases: 
 
 - **Red Door opening (2 December pre-release record):** [playable New Campaign prologue](RED-DOOR.md) establishes a rescue before Intake, with a decoy door, contextual controls and a threat on the return. Mara’s rescue now pays off at the Intake intermission, and her warning about a forged work order gives the player a reason to go to the Foundry. It layers ahead of the existing candidate without altering the accepted Intake maps or saved campaigns. Native test/capture evidence is separate from human comprehension, feature acceptance and packaged delivery. That pre-release evidence alone did not close the delivery gates; see the v0.099 delivery record above.
 
-- **Available now:** v0.100. Accepted automatic fast movement (no slow-walk modifier), clearer threats and stronger pursuit remain frozen.
+- **Available now:** v0.101. Accepted automatic fast movement (no slow-walk modifier), clearer threats and stronger pursuit remain frozen.
 - **Passing bounded work:** Intake's physical bell/heart reveals, persistent machinery state, save migration/Continue and reduced-motion behavior; actual moving route evidence; source-grounded wheel-room/siphon-turn lighting correction. Preserve these passing scopes—do not reopen them for polish.
 - **Artwork now frozen:** V16 passes independent whole-preview/native-detail craft review after continuous tissue, distinct bone/metal finishes and a localized heart key. The final native8192×4608 PNG/EXR passes full decode, native-detail and seam review; the compact illustration passes actual in-game UI review. Broader P02/P03 acceptance remains open. Earlier technically valid but rejected art remains retained as development evidence.
 - **Next work:** preserve the v0.100 tag and the qualified v0.099 release. The larger campaign remains deferred. The v0.099 release is not overall P02/P03 acceptance.
@@ -247,6 +249,7 @@ Add one row per coherent major block; retain links to exact evidence. Mark a par
 | Block | State | Exact source / evidence | Next action |
 |---|---|---|---|
 | P04/P07/P08 Pressure and Purpose | Merged source preview | [PR #120](https://github.com/ihearttokyo/null-choir/pull/120), `abd0a0ab15fb746b9acc054bf715a9f336897eba` | Preserve as local comparison baseline |
+| P04/P05/P10 control upgrade | [v0.101](releases/v0.101.md), scoped fix | `166ccec` independently accepted. Same legacy preferences in both packs: Tab failed in v0.100, toggled live map in v0.101. 876 binding checks, separate preference save, rollback and nine extracted app checks passed. | Verify public bytes, Site and installed copy; preserve v0.100 |
 | P04/P07/P08 The Return Line; P01/P09/P10 checks | [v0.100](releases/v0.100.md), scoped preview | `47f066f`, [local audit and evidence index](v0.100-local-audit.md); independent scoped pass, both scripted endings and 78 exported-data Continue checks (32 of these saves independently reviewed on source) | Short frame gate passed. Released 18 December via tag `d62e0a0` and Site v17. Human play/listening still open |
 | v0.099 The Red Door | Delivered, scoped | [Verified release](releases/v0.099.md) | Keep as rollback |
 | v0.096 accepted foundations | Delivered; scoped, not whole Goal | [Release notes](releases/v0.096.md); [retained public release](https://github.com/ihearttokyo/null-choir/releases/tag/v0.096) | Preserve; reopen only demonstrated affected regressions |

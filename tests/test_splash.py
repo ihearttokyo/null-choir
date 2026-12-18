@@ -1,4 +1,4 @@
-"""Current hosted v0.100 delivery plus historical README, static-page/privacy/license contracts.
+"""Current hosted v0.101 delivery plus historical README, static-page/privacy/license contracts.
 GitHub Pages is retired. docs/ is historical material, NOT the current download host.
 The v0.096 README is an exact pinned provenance snapshot;06.1 stays immutable history.
 """
@@ -73,13 +73,21 @@ assert evidence=={'source_native_frames':326,'source_native_chapters':8,'actual_
 current_primary=current_readme.split('## Playtest download',1)[1].split('### ',1)[0]
 assert re.search(r'\[Enter the NULL CHOIR download page\]\('+re.escape(SITE)+r'/?\)',current_primary)
 assert 'ihearttokyo.github.io' not in current_primary
+release101=(ROOT/'docs/releases/v0.101.md').read_text()
+for value in ('https://github.com/ihearttokyo/null-choir/releases/download/v0.101/Null-Choir-v0.101.zip',
+              '778fab11d60fd8cf5d00766f80538cdee0956c2616a9443596010f99ea96269d',
+              '517d3c42e06a63f077f2498bbb95d3f046a0bb99c53bbdf6a9af6ee1c39f7247',
+              '281,428,219 bytes','166ccec1a1bf89821b176ce7125e21676b5356d4/game'):
+    assert value in current_primary and value in release101, value
+assert 'v0.101 release details' in current_primary and 'Current release: Null Choir v0.101' in current_readme
+current_primary=current_readme.split('### v0.100 rollback and verification',1)[1].split('### ',1)[0]
 release100=(ROOT/'docs/releases/v0.100.md').read_text()
 for value in ('https://github.com/ihearttokyo/null-choir/releases/download/v0.100/Null-Choir-v0.100.zip',
               '1ff5c19812e0a8aeeac3b6f10b4129003cd012afe4cbe6193326656707094d48',
               '93962a81dea03c31effe5c3d3cd17c3919d8c83f63dd07d1a7fe237fa5f89784',
               '281,427,586 bytes','47f066fdb44e0e4d743226129a5b603ffc6e5990/game'):
     assert value in current_primary and value in release100, value
-assert 'v0.100 release details' in current_primary and 'Current release: Null Choir v0.100' in current_readme
+assert 'v0.100 release details' in current_primary
 assert 'Q/R cycles acquired weapons' in current_readme and 'Q/Tab cycles' not in current_readme
 current_primary=current_readme.split('### v0.099 rollback and verification',1)[1].split('### ',1)[0]
 assert 'https://github.com/ihearttokyo/null-choir/releases/download/v0.099/Null-Choir-v0.099.zip' in current_primary
@@ -210,4 +218,4 @@ for retired in ['deploy-pages','upload-pages-artifact','pages: write','id-token:
     assert retired not in workflow, 'Retired GitHubPages deployment must not be reintroduced'
 agents=(ROOT/'AGENTS.md').read_text()
 assert 'matching tested standalone build'in agents and 'unverified build'in agents
-print('PASS current100 release and historical99/97/96/Preview06.1/Preview06 historical rollback contract, historical page accessibility/privacy, license parity and non-deploying CI')
+print('PASS current101 release and historical100/99/97/96/Preview06.1/Preview06 historical rollback contract, historical page accessibility/privacy, license parity and non-deploying CI')

@@ -8,6 +8,20 @@ Original single-player cosmic-horror FPS for Apple Silicon Macs. Godot presents 
 
 [![NULL CHOIR: an occupied cathedral-city held by vast restraints above an abyss](https://raw.githubusercontent.com/ihearttokyo/null-choir/73a9990096ae6dc0b9f0c4c81f2a856ae88d2601/game/assets/art/title/pro-series-v2.jpg)](https://null-choir.jaymoney.chatgpt.site)
 
+[Download Null Choir v0.101 for Apple Silicon](https://github.com/ihearttokyo/null-choir/releases/download/v0.101/Null-Choir-v0.101.zip). Requires macOS 14 or newer. This is a work-in-progress preview. The Developer ID-signed, Apple-notarized and stapled app passed Gatekeeper and packed-resource checks. Keep system security protections enabled.
+
+Archive size: **281,428,219 bytes** · SHA-256: `778fab11d60fd8cf5d00766f80538cdee0956c2616a9443596010f99ea96269d`
+
+PCK SHA-256: `517d3c42e06a63f077f2498bbb95d3f046a0bb99c53bbdf6a9af6ee1c39f7247`
+
+[Exact export source](https://github.com/ihearttokyo/null-choir/tree/166ccec1a1bf89821b176ce7125e21676b5356d4/game) · [v0.101 release details](docs/releases/v0.101.md)
+
+### v0.101 — Tab opens the map
+
+Upgrading from an older build? Tab used to switch weapons instead of opening the corner map. This update fixes the saved controls. Q and R cycle weapons. J opens your records. No reset required. If you use custom bindings, check Settings → Controls.
+
+### v0.100 rollback and verification
+
 [Download Null Choir v0.100 for Apple Silicon](https://github.com/ihearttokyo/null-choir/releases/download/v0.100/Null-Choir-v0.100.zip). Requires macOS 14 or newer. This is a work-in-progress preview. The Developer ID-signed, Apple-notarized and stapled app passed Gatekeeper and packed-resource checks. Keep system security protections enabled.
 
 Archive size: **281,427,586 bytes** · SHA-256: `1ff5c19812e0a8aeeac3b6f10b4129003cd012afe4cbe6193326656707094d48`
@@ -140,7 +154,7 @@ This is a work-in-progress update, not a completed Alpha 4 or full-goal release.
 
 **Development roadmap:** [Major feature priorities and current work](docs/MAJOR-FEATURE-PRIORITIES.md). This is the maintained backlog and acceptance/release register. Agents and contributors start with [AGENTS.md](AGENTS.md); the roadmap distinguishes delivered features from prototypes, local candidates and unfinished requirements.
 
-**Current release: Null Choir v0.100.** The exact package and shipping source snapshot are linked above. Source and feature-evidence details are in the release notes; matching package qualification is recorded separately. This remains a work-in-progress game: full-campaign balance, human play and sustained performance are not certified.
+**Current release: Null Choir v0.101.** The exact package and shipping source snapshot are linked above. Source and feature-evidence details are in the release notes; matching package qualification is recorded separately. This remains a work-in-progress game: full-campaign balance, human play and sustained performance are not certified.
 
 The source contains eight authored maps, offline selected Suno recordings, finite sprite-aware combat and saved campaign recovery. The retained Preview 06.1 release introduced the forward-aiming native Rivet Pistol and live Pixel Music Garden; v0.097 retains them, Preview 06's eight gate assemblies, chapter art and the Ossuary crossing. Original authoring sources and earlier assets remain preserved; the broader campaign and art roadmap remain in progress.
 
