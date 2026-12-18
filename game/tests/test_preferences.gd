@@ -126,8 +126,7 @@ func run() -> void:
 		for missing_survey in ([false,true] if version == 1 else [false]):
 			var historical = legacy.duplicate(true)
 			if missing_survey: historical.bindings.erase("survey")
-			# Missing historical actions gain native integer defaults, unlike the
-			# FLOAT codes in the JSON-loaded snapshot. All existing values stay exact.
+			# Numeric codes are canonical integers, including on-disk JSON input.
 			var expected = frozen.duplicate(true)
 			var defaults: Dictionary = Prefs.default_bindings()
 			expected.bindings.records = defaults.records.duplicate(true)
@@ -136,7 +135,7 @@ func run() -> void:
 			for action in prefs.V4_ADDITIONS:
 				if version < 4: expected.bindings[action] = MIGRATION_DEFAULTS[action].duplicate(true)
 			if missing_survey: expected.bindings.survey = MIGRATION_DEFAULTS.survey.duplicate(true)
-			if not expect(prefs.from_dict(historical) and prefs.bindings.move_forward == frozen.bindings.move_forward and prefs.bindings.interact == frozen.bindings.interact,"Preserve old custom actions during run migration v"+str(version)): return
+			if not expect(prefs.from_dict(JSON.parse_string(JSON.stringify(historical))) and prefs.bindings.move_forward == frozen.bindings.move_forward and prefs.bindings.interact == frozen.bindings.interact,"Preserve old custom actions during run migration v"+str(version)): return
 			if prefs.to_dict() != expected:
 				print("PREF_MIGRATION_DIFF version=",version," missing_survey=",missing_survey," actual=",JSON.stringify(prefs.to_dict())," expected=",JSON.stringify(expected))
 			if not expect(prefs.to_dict() == expected,"Migration adds J, moves shipped Tab/M defaults and preserves custom options"): return

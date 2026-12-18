@@ -120,6 +120,21 @@ func from_dict(data: Dictionary) -> bool:
 	if data.size() != 3 or not _integer(data.get("version"),1,5): return false
 	var options = data.get("values")
 	var controls = data.get("bindings")
+	# Godot JSON parses numeric codes as floats. Dictionary equality (including
+	# Array.find) distinguishes those from native integer keycodes. Validate
+	# before converting so a fractional code can never become a valid key.
+	if not controls is Dictionary: return false
+	controls = controls.duplicate(true)
+	for events in controls.values():
+		if not events is Array or events.is_empty() or events.size() > 2: return false
+		var families: Array = []
+		for binding in events:
+			if not binding is Dictionary or not _valid_binding(binding): return false
+			var desktop: bool = binding.kind in ["key","mouse"]
+			if desktop in families: return false
+			families.append(desktop)
+			binding.code = int(binding.code)
+			if binding.kind == "axis": binding.sign = int(binding.sign)
 	var added_v1_survey := false
 	if not options is Dictionary: return false
 	if data.version == 1:
@@ -134,7 +149,6 @@ func from_dict(data: Dictionary) -> bool:
 	# V4 jointly added run/use_asset. V1 also predates survey; reject injected
 	# newer actions in old envelopes before adding defaults to a private copy.
 	if data.version <= 3:
-		if not controls is Dictionary: return false
 		var old_count: int = ACTIONS.size()-V4_ADDITIONS.size()-V5_ADDITIONS.size()
 		if data.version==1:
 			# Historical v1 legitimately exists both before and after survey.
@@ -142,17 +156,23 @@ func from_dict(data: Dictionary) -> bool:
 		elif controls.size()!=old_count: return false
 		for action in V4_ADDITIONS+V5_ADDITIONS:
 			if controls.has(action): return false
-		controls=controls.duplicate(true)
-		for action in V4_ADDITIONS: controls[action]=default_bindings()[action]
+		for action in V4_ADDITIONS:
+			var defaults: Array = default_bindings()[action]
+			if _binding_used_elsewhere(controls,action,defaults[0]):
+				defaults[0] = _unused_keyboard_binding(controls,action)
+				if defaults[0].is_empty(): return false
+			controls[action] = defaults
 	# V1 without survey keeps every old binding and receives its current default.
-	if data.version == 1 and controls is Dictionary and controls.size() == ACTIONS.size()-V5_ADDITIONS.size()-1 and not controls.has("survey"):
-		controls = controls.duplicate(true)
+	if data.version == 1 and controls.size() == ACTIONS.size()-V5_ADDITIONS.size()-1 and not controls.has("survey"):
 		controls.survey = default_bindings().survey
 		added_v1_survey = true
-	# V5 adds records to every older envelope without replacing any user action.
-	if data.version <= 4:
-		if not controls is Dictionary or controls.size() != ACTIONS.size()-V5_ADDITIONS.size() or controls.has("records"): return false
-		controls = controls.duplicate(true)
+	# v0.100 could save the unmigrated pair as v5 on any settings change.
+	# A desktop rebind appends after the gamepad; do not undo that choice.
+	var old_format: bool = data.version <= 4
+	if old_format and (controls.size() != ACTIONS.size()-V5_ADDITIONS.size() or controls.has("records")): return false
+	var stale_pair: bool = not old_format and controls.has("survey") and controls.has("weapon_next") \
+		and controls.survey[0] == _key(KEY_M) and controls.weapon_next[0] == _key(KEY_TAB)
+	if old_format or stale_pair:
 		# Preserve a custom R; move only stock weapon-cycle Tab, choosing a free
 		# explicit fallback key if R already belongs to another action.
 		var stock_cycle_tab := _key(KEY_TAB)
@@ -165,14 +185,18 @@ func from_dict(data: Dictionary) -> bool:
 		# J is the normal records key; preserve a custom J and choose an unused
 		# fallback only for this newly introduced action when necessary.
 		var records_key := _key(KEY_J)
-		if _binding_used_elsewhere(controls,"records",records_key):
-			records_key = _unused_keyboard_binding(controls,"records")
-		if records_key.is_empty(): return false
-		for action in V5_ADDITIONS: controls[action] = [records_key]
+		if old_format: controls.records = [records_key]
+		if _has_binding(controls,"records",records_key) and _binding_used_elsewhere(controls,"records",records_key):
+			var free_key := _unused_keyboard_binding(controls,"records")
+			if free_key.is_empty(): return false
+			_replace_legacy_default(controls,"records",records_key,free_key)
 		var tab_binding := _key(KEY_TAB)
 		if added_v1_survey and _binding_used_elsewhere(controls,"survey",tab_binding):
 			# Preserve an existing custom Tab action instead of adding a duplicate.
-			_replace_legacy_default(controls,"survey",tab_binding,_key(KEY_M))
+			var map_key := _key(KEY_M)
+			if _binding_used_elsewhere(controls,"survey",map_key): map_key = _unused_keyboard_binding(controls,"survey")
+			if map_key.is_empty(): return false
+			_replace_legacy_default(controls,"survey",tab_binding,map_key)
 		elif not _binding_used_elsewhere(controls,"survey",tab_binding):
 			_replace_legacy_default(controls,"survey",_key(KEY_M),tab_binding)
 	if options.size() != DEFAULTS.size(): return false
@@ -181,19 +205,12 @@ func from_dict(data: Dictionary) -> bool:
 		if DEFAULTS[key] is bool:
 			if not value is bool: return false
 		elif not (value is int or value is float) or not is_finite(float(value)) or value < (0.1 if key == "sensitivity" else 0.0) or value > (4.0 if key == "sensitivity" else 1.0): return false
-	if not controls is Dictionary or controls.size() != ACTIONS.size(): return false
+	if controls.size() != ACTIONS.size(): return false
 	for action in ACTIONS:
-		var events = controls.get(action)
-		if not events is Array or events.is_empty() or events.size() > 2: return false
-		var families: Array = []
-		for event in events:
-			if not event is Dictionary or not _valid_binding(event): return false
-			var desktop = event.kind in ["key","mouse"]
-			if desktop in families: return false
-			families.append(desktop)
+		if not controls.has(action): return false
 	# Commit only after validating the complete primitive document; never deserialize objects.
 	values = options.duplicate()
-	bindings = controls.duplicate(true)
+	bindings = controls
 	return true
 
 func _replace_legacy_default(controls: Dictionary, action: String, old_binding: Dictionary, new_binding: Dictionary) -> void:

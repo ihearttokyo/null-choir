@@ -50,6 +50,11 @@
       "ordinal": 100,
       "candidate": "the-return-line",
       "status": "reserved"
+    },
+    {
+      "ordinal": 101,
+      "candidate": "tab-map-upgrade",
+      "status": "reserved"
     }
   ]
 }

@@ -6,8 +6,18 @@ func _initialize() -> void:
 func run() -> void:
 	AudioServer.set_bus_mute(0,true)
 	var game = load("res://scripts/main.gd").new()
-	game.settings_path = "user://survey_unused_"+str(Time.get_ticks_usec())+".json"
+	game.settings_path = "user://survey_legacy_"+str(Time.get_ticks_usec())+".json"
+	# Exercise an actual pre-Tab settings file through Main._ready and InputMap.
+	var saved := preload("res://scripts/preferences.gd").new().to_dict()
+	saved.version = 4
+	saved.bindings.erase("records")
+	saved.bindings.survey[0].code = KEY_M
+	saved.bindings.weapon_next[0].code = KEY_TAB
+	var file := FileAccess.open(game.settings_path,FileAccess.WRITE)
+	file.store_string(JSON.stringify(saved))
+	file.close()
 	root.add_child(game)
+	DirAccess.remove_absolute(game.settings_path)
 	game.start_campaign(1)
 	game.set_process(false)
 	game.set_process_unhandled_input(false)
@@ -59,7 +69,7 @@ func run() -> void:
 	var key = InputEventKey.new()
 	key.physical_keycode = KEY_TAB
 	key.pressed = true
-	if not expect(InputMap.event_is_action(key,"survey"),"Default desktop survey control"): return
+	if not expect(InputMap.event_is_action(key,"survey") and not InputMap.event_is_action(key,"weapon_next"),"Migrated Tab controls only the map"): return
 	var pad = InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_BACK
 	pad.pressed = true

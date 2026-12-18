@@ -44,10 +44,11 @@ class BuildIterations(unittest.TestCase):
             {'ordinal': 97, 'candidate': 'readable-pursuit-autorun', 'status': 'reserved'},
             {'ordinal': 98, 'candidate': 'intake-art-world-native-v16-20261105', 'status': 'reserved'},
             {'ordinal': 99, 'candidate': 'the-red-door', 'status': 'reserved'},
+            {'ordinal': 100, 'candidate': 'the-return-line', 'status': 'reserved'},
         ])
         self.assertEqual(current['allocations'][-1],
-                         {'ordinal': 100, 'candidate': 'the-return-line', 'status': 'reserved'})
-        self.assertEqual(active['ordinal'], 100)
+                         {'ordinal': 101, 'candidate': 'tab-map-upgrade', 'status': 'reserved'})
+        self.assertEqual(active['ordinal'], 101)
         self.assertEqual(build.identity(97), {
             'ordinal': 97, 'version': '0.097', 'display_name': 'Null Choir v0.097',
             'app_name': 'Null Choir v0.097.app', 'archive_name': 'Null-Choir-v0.097.zip',
