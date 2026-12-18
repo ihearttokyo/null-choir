@@ -1,5 +1,8 @@
 extends RefCounted
 
+# v6 has the v5 layout, but any old keyboard defaults have been considered.
+# Never reinterpret an explicit remap made after this upgrade.
+const FORMAT_VERSION = 6
 const SAVE_PATH = "user://preferences.json"
 const DEFAULTS = {"sensitivity":1.0,"invert_y":false,"head_bob":true,"camera_shake":true,"reduced_damage_flashes":false,"auto_aim":false,"music_volume":0.65,"effects_volume":0.8,"sound_test_reduced_motion":false}
 const ACTIONS = ["move_forward","move_back","move_left","move_right","interact","pause","fire","weapon_previous","weapon_next","look_left","look_right","look_up","look_down","weapon_1","weapon_2","weapon_3","weapon_4","weapon_5","weapon_6","survey","records","run","use_asset"]
@@ -114,10 +117,10 @@ func _event(binding: Dictionary) -> InputEvent:
 	return event
 
 func to_dict() -> Dictionary:
-	return {"version":5,"values":values.duplicate(),"bindings":bindings.duplicate(true)}
+	return {"version":FORMAT_VERSION,"values":values.duplicate(),"bindings":bindings.duplicate(true)}
 
 func from_dict(data: Dictionary) -> bool:
-	if data.size() != 3 or not _integer(data.get("version"),1,5): return false
+	if data.size() != 3 or not _integer(data.get("version"),1,FORMAT_VERSION): return false
 	var options = data.get("values")
 	var controls = data.get("bindings")
 	# Godot JSON parses numeric codes as floats. Dictionary equality (including
@@ -161,22 +164,26 @@ func from_dict(data: Dictionary) -> bool:
 			if _binding_used_elsewhere(controls,action,defaults[0]):
 				defaults[0] = _unused_keyboard_binding(controls,action)
 				if defaults[0].is_empty(): return false
+			# An old controller action (e.g. interact on X) must still get the edge.
+			if _binding_used_elsewhere(controls,action,defaults[1]): defaults.pop_back()
 			controls[action] = defaults
 	# V1 without survey keeps every old binding and receives its current default.
 	if data.version == 1 and controls.size() == ACTIONS.size()-V5_ADDITIONS.size()-1 and not controls.has("survey"):
 		controls.survey = default_bindings().survey
+		if _binding_used_elsewhere(controls,"survey",controls.survey[1]): controls.survey.pop_back()
 		added_v1_survey = true
-	# v0.100 could save the unmigrated pair as v5 on any settings change.
-	# A desktop rebind appends after the gamepad; do not undo that choice.
 	var old_format: bool = data.version <= 4
 	if old_format and (controls.size() != ACTIONS.size()-V5_ADDITIONS.size() or controls.has("records")): return false
-	var stale_pair: bool = not old_format and controls.has("survey") and controls.has("weapon_next") \
-		and controls.survey[0] == _key(KEY_M) and controls.weapon_next[0] == _key(KEY_TAB)
-	if old_format or stale_pair:
+	if data.version <= 5:
+		# v0.100 could re-save either old default on an unrelated settings edit.
+		# Its controls screen appends a desktop rebind AFTER the gamepad.
+		# Migrate each untouched desktop slot independently; v6 is never inferred.
+		var legacy_map := _legacy_key(controls,"survey",KEY_M,old_format)
+		var legacy_cycle := _legacy_key(controls,"weapon_next",KEY_TAB,old_format)
 		# Preserve a custom R; move only stock weapon-cycle Tab, choosing a free
 		# explicit fallback key if R already belongs to another action.
 		var stock_cycle_tab := _key(KEY_TAB)
-		if _has_binding(controls,"weapon_next",stock_cycle_tab):
+		if legacy_cycle:
 			var cycle_key := _key(KEY_R)
 			if _binding_used_elsewhere(controls,"weapon_next",cycle_key):
 				cycle_key = _unused_keyboard_binding(controls,"weapon_next")
@@ -186,7 +193,7 @@ func from_dict(data: Dictionary) -> bool:
 		# fallback only for this newly introduced action when necessary.
 		var records_key := _key(KEY_J)
 		if old_format: controls.records = [records_key]
-		if _has_binding(controls,"records",records_key) and _binding_used_elsewhere(controls,"records",records_key):
+		if (old_format or legacy_map or legacy_cycle) and _has_binding(controls,"records",records_key) and _binding_used_elsewhere(controls,"records",records_key):
 			var free_key := _unused_keyboard_binding(controls,"records")
 			if free_key.is_empty(): return false
 			_replace_legacy_default(controls,"records",records_key,free_key)
@@ -197,7 +204,7 @@ func from_dict(data: Dictionary) -> bool:
 			if _binding_used_elsewhere(controls,"survey",map_key): map_key = _unused_keyboard_binding(controls,"survey")
 			if map_key.is_empty(): return false
 			_replace_legacy_default(controls,"survey",tab_binding,map_key)
-		elif not _binding_used_elsewhere(controls,"survey",tab_binding):
+		elif legacy_map and not _binding_used_elsewhere(controls,"survey",tab_binding):
 			_replace_legacy_default(controls,"survey",_key(KEY_M),tab_binding)
 	if options.size() != DEFAULTS.size(): return false
 	for key in DEFAULTS:
@@ -222,6 +229,11 @@ func _replace_legacy_default(controls: Dictionary, action: String, old_binding: 
 	migrated[old_index] = new_binding.duplicate(true)
 	controls[action] = migrated
 
+func _legacy_key(controls: Dictionary, action: String, code: int, old_format: bool) -> bool:
+	var events: Array = controls.get(action,[])
+	if old_format: return _key(code) in events
+	return events.size() == 2 and events[0] == _key(code)
+
 func _has_binding(controls: Dictionary, action: String, binding: Dictionary) -> bool:
 	var events: Variant = controls.get(action,[])
 	return events is Array and binding in events
@@ -232,7 +244,10 @@ func _binding_used_elsewhere(controls: Dictionary, action: String, binding: Dict
 		var events: Variant = controls[other_action]
 		if not events is Array: continue
 		for event in events:
-			if event is Dictionary and event == binding: return true
+			# The live action handler accepts extra modifiers. A new bare J,
+			# for example, would also fire when an existing Ctrl+J is pressed.
+			if binding.kind == "key" and event.kind == "key" and event.code == binding.code: return true
+			if event == binding: return true
 	return false
 
 func _unused_keyboard_binding(controls: Dictionary, action: String) -> Dictionary:

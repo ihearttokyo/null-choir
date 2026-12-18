@@ -260,7 +260,7 @@ func bundled_unlock_receipt_case() -> void:
 func preferences_cases() -> void:
 	var current = Preferences.new()
 	var modern: Dictionary = current.to_dict()
-	check(modern.version==5 and modern.bindings.has("use_asset") and modern.bindings.has("records"),"v5 additions available")
+	check(modern.version==6 and modern.bindings.has("use_asset") and modern.bindings.has("records"),"v5 additions available")
 	for version in [1,2,3]:
 		var old: Dictionary = modern.duplicate(true)
 		old.version=version

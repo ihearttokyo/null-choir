@@ -113,7 +113,7 @@ func run() -> void:
 	prefs.apply_bindings()
 	if not expect(InputMap.action_get_events("interact").size() == 2,"Repeated apply adds no duplicates"): return
 	var frozen = prefs.to_dict()
-	if not expect(frozen.version == 5 and frozen.bindings.run.size() == 2,"Run action is remappable in both device families"): return
+	if not expect(frozen.version == 6 and frozen.bindings.run.size() == 2,"Run action is remappable in both device families"): return
 	for version in [1,2,3,4]:
 		var legacy = frozen.duplicate(true)
 		legacy.version = version

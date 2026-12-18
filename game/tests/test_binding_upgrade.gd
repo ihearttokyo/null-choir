@@ -32,6 +32,13 @@ func disk(d: Dictionary) -> RefCounted:
 	check(p.load_file(path),"load v%d" % d.version)
 	return p
 
+func key_matches(code: int, action: String, ctrl := false) -> bool:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.ctrl_pressed = ctrl
+	event.pressed = true
+	return event.is_action_pressed(action)
+
 func _initialize() -> void:
 	for version in [1,2,3,4,5]:
 		for missing in ([true,false] if version == 1 else [false]):
@@ -70,6 +77,34 @@ func _initialize() -> void:
 	var deliberate := legacy(5)
 	for action in ["survey","weapon_next"]: deliberate.bindings[action].reverse()
 	check(disk(deliberate).bindings == deliberate.bindings,"preserve desktop rebinds made in controls")
+	var mixed := legacy(5)
+	mixed.bindings.weapon_next = [mixed.bindings.weapon_next[1],Prefs._key(KEY_N)]
+	var migrated = disk(mixed)
+	migrated.apply_bindings()
+	check(key_matches(KEY_TAB,"survey") and key_matches(KEY_N,"weapon_next"),"v0.100 resave: repair map only")
+	var other := legacy(5)
+	other.bindings.survey = [other.bindings.survey[1],Prefs._key(KEY_N)]
+	disk(other).apply_bindings()
+	check(key_matches(KEY_N,"survey") and key_matches(KEY_R,"weapon_next") and not key_matches(KEY_TAB,"weapon_next"),"v0.100 resave: repair next only")
+	var pads := legacy(1)
+	pads.bindings.erase("survey")
+	pads.bindings.interact[1].code = JOY_BUTTON_X
+	pads.bindings.pause[1].code = JOY_BUTTON_BACK
+	pads.bindings.weapon_next[1].code = JOY_BUTTON_LEFT_STICK
+	disk(pads).apply_bindings()
+	for pair in [[JOY_BUTTON_X,"interact","use_asset"],[JOY_BUTTON_BACK,"pause","survey"],[JOY_BUTTON_LEFT_STICK,"weapon_next","run"]]:
+		var button := InputEventJoypadButton.new()
+		button.button_index = pair[0]
+		button.pressed = true
+		check(button.is_action_pressed(pair[1]) and not button.is_action_pressed(pair[2]),"keep existing pad button "+str(pair[0]))
+	var chords := legacy(4)
+	for pair in [["interact",KEY_J],["weapon_1",KEY_R],["weapon_2",KEY_TAB]]:
+		var binding := Prefs._key(pair[1])
+		binding.ctrl = true
+		chords.bindings[pair[0]][0] = binding
+	disk(chords).apply_bindings()
+	for pair in [[KEY_J,"interact","records"],[KEY_R,"weapon_1","weapon_next"],[KEY_TAB,"weapon_2","survey"]]:
+		check(key_matches(pair[0],pair[1],true) and not key_matches(pair[0],pair[2],true),"preserve chord "+str(pair[0]))
 	var current := Prefs.new().to_dict()
 	current.bindings.survey[0] = Prefs._key(KEY_M)
 	check(disk(current).bindings == current.bindings,"preserve modern custom M")

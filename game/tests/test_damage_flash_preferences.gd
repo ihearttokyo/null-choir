@@ -22,17 +22,17 @@ func run() -> void:
 	var expected: Dictionary = legacy.values.duplicate()
 	expected.reduced_damage_flashes = false
 	expected.sound_test_reduced_motion = false
-	var expected_bindings_v5: Dictionary = legacy.bindings.duplicate(true)
-	expected_bindings_v5.records = Preferences.default_bindings().records
-	expected_bindings_v5.run = Preferences.default_bindings().run
-	expected_bindings_v5.use_asset = Preferences.default_bindings().use_asset
-	if not expect(prefs.values == expected and prefs.bindings == expected_bindings_v5,"Migration preserves every old value and chord, adding only v4/v5 binding defaults; camera shake does not choose flash comfort"): return
+	var expected_current: Dictionary = legacy.bindings.duplicate(true)
+	expected_current.records = Preferences.default_bindings().records
+	expected_current.run = Preferences.default_bindings().run
+	expected_current.use_asset = [Preferences._key(KEY_SPACE)] # Pad X is already interact.
+	if not expect(prefs.values == expected and prefs.bindings == expected_current,"Migration preserves every old value and chord, adding only unclaimed v4/v5 defaults; camera shake does not choose flash comfort"): return
 	var current: Dictionary = prefs.to_dict()
-	if not expect(current.version == 5 and current.values.size() == 9,"Only complete v5 documents are serialized"): return
+	if not expect(current.version == 6 and current.values.size() == 9,"Only complete v6 documents are serialized"): return
 	var old_v2: Dictionary = original.duplicate(true)
 	old_v2.version = 2
 	old_v2.values.reduced_damage_flashes = false
-	if not expect(prefs.from_dict(old_v2) and prefs.to_dict() == current,"Genuine strict eight-option v2 migrates in memory to v5"): return
+	if not expect(prefs.from_dict(old_v2) and prefs.to_dict() == current,"Genuine strict eight-option v2 migrates in memory to v6"): return
 	var old_v3: Dictionary = current.duplicate(true)
 	old_v3.version = 3
 	old_v3.bindings.erase("records")
@@ -47,22 +47,26 @@ func run() -> void:
 	if not expect(prefs.to_dict() == current,"Serialized dictionaries do not alias live options or nested bindings"): return
 	# JSON decodes integer binding codes as floats; compare both primitive documents in that representation.
 	var restored = Preferences.new()
-	if not expect(restored.from_dict(JSON.parse_string(JSON.stringify(current))) and JSON.parse_string(JSON.stringify(restored.to_dict())) == JSON.parse_string(JSON.stringify(current)),"Migrated v5 survives a real JSON roundtrip"): return
+	if not expect(restored.from_dict(JSON.parse_string(JSON.stringify(current))) and JSON.parse_string(JSON.stringify(restored.to_dict())) == JSON.parse_string(JSON.stringify(current)),"Migrated v6 survives a real JSON roundtrip"): return
 	var no_survey: Dictionary = original.duplicate(true)
 	no_survey.bindings.erase("survey")
 	if not expect(restored.from_dict(no_survey),"Older v1 without the additive survey action remains supported"): return
 	var expected_bindings: Dictionary = no_survey.bindings.duplicate(true)
 	for action in ["survey","run","use_asset","records"]: expected_bindings[action] = Preferences.default_bindings()[action].duplicate(true)
+	expected_bindings.use_asset = [Preferences._key(KEY_SPACE)]
 	if not expect(restored.values == expected and restored.bindings == expected_bindings and not no_survey.bindings.has("survey"),"Survey and v5 migration add only their defaults, without mutating the legacy input"): return
 	var old_v4 := current.duplicate(true)
 	old_v4.version = 4
 	old_v4.bindings.erase("records")
-	for version in [0,6,1.5,"1",true,NAN,INF]:
+	var old_v5 := current.duplicate(true)
+	old_v5.version = 5
+	var formats := [original, old_v2, old_v3, old_v4, old_v5, current]
+	for version in [0,7,1.5,"1",true,NAN,INF]:
 		var invalid: Dictionary = current.duplicate(true)
 		invalid.version = version
 		if not rejected(prefs,invalid,current,"unsupported version "+str(version)): return
-	for version in [1,2,3,4,5]:
-		var valid: Dictionary = original if version == 1 else (old_v2 if version == 2 else (old_v3 if version == 3 else (old_v4 if version == 4 else current)))
+	for version in range(1,formats.size()+1):
+		var valid: Dictionary = formats[version-1]
 		for mutation in ["root_extra","root_missing","options_type","options_extra","options_missing","options_unknown","nonfinite","range","controls_type","controls_extra","controls_missing","controls_unknown","controls_partial","duplicate_family","binding_bool","binding_extra"]:
 			var invalid: Dictionary = valid.duplicate(true)
 			match mutation:
@@ -99,21 +103,21 @@ func run() -> void:
 	if not rejected(prefs,future_v2,current,"Historical v2 must reject ninth v3 option"): return
 	var missing_new: Dictionary = current.duplicate(true)
 	missing_new.values.erase("reduced_damage_flashes")
-	if not rejected(prefs,missing_new,current,"v5 must not silently supply missing damage comfort"): return
+	if not rejected(prefs,missing_new,current,"v6 must not silently supply missing damage comfort"): return
 	var extra_new: Dictionary = original.duplicate(true)
 	extra_new.values.reduced_damage_flashes = false
 	if not rejected(prefs,extra_new,current,"v1 must retain its exact seven-option schema"): return
 	var missing_survey: Dictionary = current.duplicate(true)
 	missing_survey.bindings.erase("survey")
-	if not rejected(prefs,missing_survey,current,"v5 must not silently supply missing bindings"): return
+	if not rejected(prefs,missing_survey,current,"v6 must not silently supply missing bindings"): return
 	for option in ["sensitivity","music_volume","effects_volume"]:
 		for value in [-INF,INF,-1.0,5.0]:
 			var invalid: Dictionary = current.duplicate(true)
 			invalid.values[option] = value
 			if not rejected(prefs,invalid,current,"invalid range "+option): return
-	for version in [1,2,3,4,5]:
+	for version in range(1,formats.size()+1):
 		for upper in [false,true]:
-			var boundary: Dictionary = (original if version == 1 else (old_v2 if version == 2 else (old_v3 if version == 3 else (old_v4 if version == 4 else current)))).duplicate(true)
+			var boundary: Dictionary = (formats[version-1]).duplicate(true)
 			boundary.values.sensitivity = 4.0 if upper else 0.1
 			boundary.values.music_volume = 1.0 if upper else 0.0
 			boundary.values.effects_volume = 1.0 if upper else 0.0
@@ -151,7 +155,7 @@ func run() -> void:
 	if not expect(reduced != null and shake != null and checks == 6 and sliders == 3,"One native comfort checkbox joins the existing family without another slider"): return
 	if not expect(not reduced.button_pressed and not shake.button_pressed,"Legacy shake-off does not enable reduced flashes"): return
 	reduced.button_pressed = true
-	if not expect(restored.load_file(path) and restored.values.reduced_damage_flashes and not restored.values.camera_shake and restored.to_dict().version == 5,"Real checkbox signal persists only the independently chosen comfort setting as v5"): return
+	if not expect(restored.load_file(path) and restored.values.reduced_damage_flashes and not restored.values.camera_shake and restored.to_dict().version == 6,"Real checkbox signal persists only the independently chosen comfort setting as v6"): return
 	shake.button_pressed = true
 	if not expect(game.settings.reduced_damage_flashes and restored.load_file(path) and restored.values.reduced_damage_flashes and restored.values.camera_shake,"Camera shake toggle preserves independently reduced flashes"): return
 	game.music.stop()
@@ -184,7 +188,7 @@ func run() -> void:
 		await process_frame
 	if not expect(recordings_released(),"Fixture-owned title MP3 resources must release before exit"): return
 	DirAccess.remove_absolute(path)
-	print("PASS strict lossless v1/v2/v3/v4/v5 migration, atomic malformed rejection, no load rewrite, native checkbox persistence and independent HUD flash alpha")
+	print("PASS strict lossless v1/v2/v3/v4/v5/v6 migration, atomic malformed rejection, no load rewrite, native checkbox persistence and independent HUD flash alpha")
 	quit()
 
 func rejected(prefs: RefCounted, invalid: Dictionary, frozen: Dictionary, reason: String) -> bool:
