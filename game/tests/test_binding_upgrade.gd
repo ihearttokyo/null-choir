@@ -117,6 +117,17 @@ func _initialize() -> void:
 	var saved := legacy(5)
 	saved.bindings.interact[0] = Prefs._key(KEY_J)
 	check(disk(saved).bindings.records[0].code == KEY_F,"repair duplicate J after a v0.100 resave")
+	var rebound := Prefs.new()
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.physical_keycode = KEY_M
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_Y
+	pad.pressed = true
+	check(rebound.bind_event("survey",key) and rebound.bind_event("survey",pad),"desktop then pad rebind")
+	var resaved := rebound.to_dict()
+	resaved.version = 5
+	check(disk(resaved).bindings == rebound.bindings,"v0.100 explicit M + custom pad is not a stock map")
 	var bad := legacy(4)
 	bad.bindings.survey[0].code = 77.5
 	var original := Prefs.new()

@@ -174,7 +174,7 @@ func run(owner: Node) -> void:
 		tree.quit(1)
 		return
 	var report = {"diagnostic_only":true,"artifact_kind":"app-owned verifier; parent must bind actual binary/PCK hashes","input_method":"synthetic_engine_actions_and_scripted_look","physical_input":false,"physical_presentation_measured":false,"capture":false,"requested_duration_us":DURATION_US,"closing_wait_limit_us":CLOSING_WAIT_US,"observation_boundary":"consecutive RenderingServer.frame_post_draw timestamps, NOT physical presentation","physics_boundary":"SceneTree.physics_frame timestamps, NOT CPU durations or physical keyboard events","memory_limit":"Retained trace arrays and report serialization confound process memory; not a memory-performance proof","cpu_duration_proof":false,"target":{"fps":120,"p95_us":8330,"p99_us":16667,"worst_ordinary_us":50000,"hitches_gt_100ms":0,"scope":"steady render-loop cadence; >100ms guard includes first draw and terminal no-draw lower bound"}}
-	for path in ["user://campaign.json","user://preferences.json",game.progress_path,game.progress_path+".tmp"]:
+	for path in ["user://campaign.json","user://preferences.json",game.settings_path,game.progress_path,game.progress_path+".tmp"]:
 		if FileAccess.file_exists(path): invalidate("fresh_profile_required")
 	if game.playing or game.placement_pending or game.level != null or game.player != null: invalidate("wrong_context")
 	if DisplayServer.get_name() == "headless": invalidate("native_gpu_required")

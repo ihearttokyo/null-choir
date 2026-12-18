@@ -33,7 +33,7 @@ var placement_pending: bool = false
 var preferences = Preferences.new()
 var settings: Dictionary = preferences.values
 var progress_path: String = Campaign.SAVE_PATH
-var settings_path: String = "user://preferences.json"
+var settings_path: String = Preferences.SAVE_PATH
 var level: Node3D
 var pressure_fixtures: Node3D
 var player: CharacterBody3D
@@ -179,7 +179,7 @@ func _ready() -> void:
 			return
 		settings_path = "user://sprite_hit_export_preferences.json"
 		progress_path = "user://sprite_hit_export_campaign.json"
-	if FileAccess.file_exists(settings_path) and not preferences.load_file(settings_path): notify("INVALID SETTINGS: USING DEFAULTS",8)
+	if FileAccess.file_exists(Preferences.read_path(settings_path)) and not preferences.load_file(settings_path): notify("INVALID SETTINGS: USING DEFAULTS",8)
 	settings = preferences.values
 	music = Music.new()
 	add_child(music)

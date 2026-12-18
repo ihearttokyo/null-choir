@@ -3,7 +3,9 @@ extends RefCounted
 # v6 has the v5 layout, but any old keyboard defaults have been considered.
 # Never reinterpret an explicit remap made after this upgrade.
 const FORMAT_VERSION = 6
-const SAVE_PATH = "user://preferences.json"
+# A rollback to v0.100 must not encounter (or overwrite) a v6 profile.
+const LEGACY_PATH = "user://preferences.json"
+const SAVE_PATH = "user://preferences-v6.json"
 const DEFAULTS = {"sensitivity":1.0,"invert_y":false,"head_bob":true,"camera_shake":true,"reduced_damage_flashes":false,"auto_aim":false,"music_volume":0.65,"effects_volume":0.8,"sound_test_reduced_motion":false}
 const ACTIONS = ["move_forward","move_back","move_left","move_right","interact","pause","fire","weapon_previous","weapon_next","look_left","look_right","look_up","look_down","weapon_1","weapon_2","weapon_3","weapon_4","weapon_5","weapon_6","survey","records","run","use_asset"]
 const V4_ADDITIONS = ["run","use_asset"] # One joint v4 transition.
@@ -232,7 +234,9 @@ func _replace_legacy_default(controls: Dictionary, action: String, old_binding: 
 func _legacy_key(controls: Dictionary, action: String, code: int, old_format: bool) -> bool:
 	var events: Array = controls.get(action,[])
 	if old_format: return _key(code) in events
-	return events.size() == 2 and events[0] == _key(code)
+	# A second, controller rebind can put a deliberate M back in slot 0.
+	# Require the complete old default, not just the keyboard position.
+	return events == [_key(code),default_bindings()[action][1]]
 
 func _has_binding(controls: Dictionary, action: String, binding: Dictionary) -> bool:
 	var events: Variant = controls.get(action,[])
@@ -281,7 +285,12 @@ func save(path: String = SAVE_PATH) -> Error:
 	if error != OK: return error
 	return DirAccess.rename_absolute(path+".tmp",path)
 
+static func read_path(path: String) -> String:
+	if path == SAVE_PATH and not FileAccess.file_exists(path): return LEGACY_PATH
+	return path
+
 func load_file(path: String = SAVE_PATH) -> bool:
+	path = read_path(path)
 	var file = FileAccess.open(path,FileAccess.READ)
 	if file == null or file.get_length() > 1048576: return false
 	var parser = JSON.new()
